@@ -19,7 +19,7 @@ env:
   # renovate: datasource=pypi depName=prek
   PREK_VERSION: ${{ vars.PREK_VERSION || '0.5.11' }}
   # renovate: datasource=pypi depName=PyYAML
-  PYYAML_VERSION: ${{ vars.PYYAML_VERSION || '6.0.3' }}
+  PYYAML_VERSION: ${{ vars.PYYAML_VERSION || '6.0.4' }}
 
 jobs:
   check:
@@ -30,7 +30,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
 
