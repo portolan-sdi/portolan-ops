@@ -1,6 +1,5 @@
-# Shared CI for web-app repos (portolan-sdi.org, portolan-browser,
-# portolan-nl-demo). Lint plus unit tests; app-specific suites (e2e,
-# deploys) stay in each repo's own workflows.
+# Shared lint and unit tests for portolan-sdi.org and portolan-browser.
+# Each repo has its own end-to-end tests and deployment workflows.
 name: Reusable web CI
 
 on:
