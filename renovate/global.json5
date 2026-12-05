@@ -8,7 +8,7 @@
   // reaches only this org.
   autodiscover: true,
   autodiscoverFilter: ["portolan-sdi/*"],
-  // portolan-browser and portolan-nl-demo are forks that the org maintains.
+  // portolan-browser is a fork that the org maintains.
   // Autodiscover skips forks unless this is set.
   forkProcessing: "enabled",
 

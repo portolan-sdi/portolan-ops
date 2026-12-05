@@ -133,17 +133,6 @@ protected:
       - test
       - unit-tests
 
-  - repo: portolan-sdi/portolan-nl-demo
-    branch: main
-    regime: protection
-    reviews: 0
-    contexts:
-      - checks / layout
-      - checks / pull-request
-      - lint
-      - locales
-      - test
-
   - repo: portolan-sdi/stac-partition-extension
     branch: main
     regime: protection
