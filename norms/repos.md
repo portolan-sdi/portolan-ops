@@ -22,7 +22,7 @@ Community health files live in [`policies/`](../policies/) and [`templates/`](..
 
 ## License
 
-Use Apache-2.0 except in portolan-browser and portolan-nl-demo. Those repos inherited ISC-licensed code from the stac-browser fork and remain ISC while the license for new code is undecided.
+Use Apache-2.0 except in portolan-browser. That repo inherited ISC-licensed code from the stac-browser fork and remains ISC while the license for new code is undecided.
 
 ## Naming and assets
 
