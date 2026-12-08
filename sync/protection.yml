@@ -24,6 +24,13 @@
 # plus whatever the repo runs of its own. A branch that omits one carries
 # a note saying why, which the tests require.
 #
+# Renovate merges every update on these checks alone, majors included, so
+# each repo requires the jobs that build and test it. A job that runs on
+# every pull request can be required. A job behind a `paths:` filter or a
+# job-level `if:` that skips pull requests never reports on some of them,
+# and a required check that never reports blocks the merge. Such jobs stay
+# out of the list until the repo moves the filter into the job.
+#
 # reviews is how many approving reviews a merge waits for. It is 0
 # everywhere. The checks are the gate. Two reasons hold that policy. A
 # repo with one active maintainer cannot approve its own work, and GitHub
@@ -48,6 +55,10 @@ protected:
       - checks / pull-request
       - check
 
+  # Two spec jobs report as "check": companion-pr.yaml and
+  # requirements-manifest.yaml. One context name covers both. build is the
+  # spec site, and site-links / lychee checks the links in what it built.
+  # checks validates the examples. publish-catalogs.yaml has a paths filter.
   - repo: portolan-sdi/portolan-spec
     branch: main
     regime: protection
@@ -57,6 +68,9 @@ protected:
       - checks / pull-request
       - check
       - test
+      - checks
+      - build
+      - site-links / lychee
 
   # portolan-cli gates main and its release branches from two rulesets.
   # CI Success is the aggregate job its matrix reports through.
@@ -83,7 +97,8 @@ protected:
       - CI Success
 
   # rashid runs its matrix on three operating systems. Only the ubuntu
-  # jobs run on a pull request, so only those can gate one.
+  # jobs run on a pull request, so only those can gate one. wheel-smoke
+  # installs the built wheel, and guardrail-selftest tests the CI guards.
   - repo: portolan-sdi/rashid
     branch: main
     regime: protection
@@ -96,6 +111,8 @@ protected:
       - ci / test (ubuntu, 3.11)
       - ci / test (ubuntu, 3.12)
       - ci / test (ubuntu, 3.13)
+      - guardrail-selftest
+      - wheel-smoke
 
   # The registry runs the python-package family caller on ubuntu alone,
   # beside its own jobs. Python Tests stays, because only that job has
@@ -164,7 +181,9 @@ protected:
       - checks / pull-request
       - test
 
-  # These four run the org checks and nothing else of their own.
+  # skills has three jobs of its own: ai-tells, drift, and scorers (evals).
+  # Each workflow has a paths filter, so none reports on every pull request
+  # and none can be required yet.
   - repo: portolan-sdi/portolan-skills
     branch: main
     regime: protection
@@ -173,6 +192,9 @@ protected:
       - checks / layout
       - checks / pull-request
 
+  # a11y runs the unit tests, builds the site, and runs Playwright. The
+  # mirror job builds the site again, and site-links / lychee checks the
+  # links in that copy.
   - repo: portolan-sdi/portolan-sdi.org
     branch: main
     regime: protection
@@ -180,7 +202,11 @@ protected:
     contexts:
       - checks / layout
       - checks / pull-request
+      - a11y
+      - Build and copy the site
+      - site-links / lychee
 
+  # portolan-data runs no build or test of its own.
   - repo: portolan-sdi/portolan-data
     branch: main
     regime: protection
@@ -200,7 +226,8 @@ protected:
       - checks / pull-request
 
   # A template repo. Whoever copies it starts from what this branch holds,
-  # so it carries the same floor as every other repo.
+  # so it carries the same floor as every other repo. gates is ci.yml, which
+  # validates the template catalog.
   - repo: portolan-sdi/portolan-catalog-template
     branch: main
     regime: protection
@@ -208,10 +235,12 @@ protected:
     contexts:
       - checks / layout
       - checks / pull-request
+      - gates
 
   # The QGIS plugin runs the python-package family caller, so only the
-  # ubuntu jobs run on a pull request. Its own suite runs inside QGIS 3.44
-  # and 4.2, one job per Qt major.
+  # ubuntu jobs run on a pull request. Its own suite runs inside QGIS 3.34,
+  # 3.44, and 4.2. build is the documentation site from docs.yml, and
+  # site-links / lychee checks the links in it.
   - repo: portolan-sdi/portolan-registry-qgis
     branch: main
     regime: protection
@@ -224,5 +253,22 @@ protected:
       - ci / test (ubuntu, 3.11)
       - ci / test (ubuntu, 3.12)
       - ci / test (ubuntu, 3.13)
+      - QGIS 3.34 (Qt5)
       - QGIS 3.44 (Qt5)
       - QGIS 4.2 (Qt6)
+      - build
+      - site-links / lychee
+
+  # CI summary is the aggregate job in ci.yml. It fails when any component
+  # job does not succeed.
+  - repo: portolan-sdi/tiles.portolan-sdi.org
+    branch: main
+    regime: protection
+    reviews: 0
+    note: >-
+      tiles is not an ops-sync target, so it has no repo-checks.yml and
+      the two org checks never report there. Add both contexts here after
+      sync/manifest.yml writes repo-checks.yml to tiles and the checks
+      pass on a pull request.
+    contexts:
+      - CI summary

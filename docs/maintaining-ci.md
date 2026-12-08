@@ -59,7 +59,7 @@ To let a repo's required checks merge its sync pull request, add the repo to `au
 
 ## Branch protection
 
-`sync/protection.yml` records the required checks and review count for each protected branch. Every branch requires `checks / layout` and `checks / pull-request`.
+`sync/protection.yml` records the required checks and review count for each protected branch. Every branch requires `checks / layout` and `checks / pull-request`, and the jobs that build and test the repo. Renovate merges every update on the required checks alone. A branch that omits a check carries a `note` that says why.
 
 All branches set `reviews: 0`. A maintainer cannot approve their own work, and auto-merge ignores admin bypass. In portolan-cli#777, a review requirement blocked a sync pull request whose checks passed.
 
@@ -78,7 +78,7 @@ gh api -X PATCH \
 
 `PUT .../protection` replaces the whole object and deletes the review rules.
 
-Require a check only after it has passed several times, and only if it runs on pull requests. A push-only check leaves pull requests waiting forever.
+Require a check only after it has passed several times, and only if it runs on every pull request. A push-only check, a workflow with a `paths:` filter, or a job with an `if:` that skips some pull requests leaves those pull requests waiting forever.
 
 ## Tool versions
 
