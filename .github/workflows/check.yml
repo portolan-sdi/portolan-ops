@@ -71,9 +71,16 @@ jobs:
           uv run --no-project --with "pyyaml==$PYYAML_VERSION"
           python scripts/test_check_python_ci_shell.py
 
+      - name: Test the shared Python CI matrix
+        # Runs the plan step from reusable-python-ci.yml for each event,
+        # with the default inputs and with each caller's inputs.
+        run: >-
+          uv run --no-project --with "pyyaml==$PYYAML_VERSION"
+          python scripts/test_python_ci_matrix.py
+
       - name: Test the protection audit
-        # Covers the record in sync/protection.yml too: every branch
-        # must name both org checks, and no pair may repeat.
+        # Covers the record in sync/protection.yml too: no branch may
+        # require a retired check, and no pair may repeat.
         run: >-
           uv run --no-project --with "pyyaml==$PYYAML_VERSION"
           python scripts/test_check_protection.py
@@ -81,27 +88,12 @@ jobs:
       - name: Test the automation reconciler
         run: uv run --no-project python scripts/test_reconcile_repo_automation.py
 
-      - name: Test the issue governance rules
-        # These run against every new issue in the org, and a wrong rule
-        # strips a label a person meant to keep.
-        run: uv run --no-project python scripts/test_issue_governance.py
-
-      - name: Test the pull request board backfill
-        # The board add is idempotent, so a wrong author test is the only
-        # way this script can put the wrong rows on the org board.
-        run: uv run --no-project python scripts/test_backfill_pr_board.py
-
       - name: Test the release tag guard
         run: uv run --no-project python scripts/test_check_release_tag.py
 
       - name: Test the release version computation
         # release.yml tags from what this prints, and v1 moves with it.
         run: uv run --no-project python scripts/test_next_release.py
-
-      - name: Test the body linter
-        # The rules the whole fleet's pull requests are held to. They ship
-        # from here, so they get tested here.
-        run: uv run --no-project python scripts/test_lint_body.py
 
       - name: Test the writing hook
         # This one blocks an author mid-flight, so its corpus test matters
@@ -127,6 +119,12 @@ jobs:
       - name: Test the Vale baseline comparator
         run: uv run --no-project python scripts/test_compare_vale.py
 
+      - name: Test the Vale rules
+        # The same script reusable-vale.yml runs downstream. It installs
+        # the pinned Vale and fetches the packages. The Vale hook above
+        # already gated every error, so this step runs the rule tests only.
+        run: scripts/prose_check.sh --test-rules --no-lint
+
       - name: Check the hook formats the same at any line length
         # The hook is synced into repos that set their own ruff line-length.
         # portolan-cli uses 100 and this repo uses 88, so an expression that
@@ -147,9 +145,6 @@ jobs:
         run: >-
           uv run --no-project --with "pyyaml==$PYYAML_VERSION"
           python scripts/test_precommit_template.py
-
-      - name: Test the repo layout check
-        run: uv run --no-project python scripts/test_check_repo_layout.py
 
       - name: Test the AGENTS.md block generator
         run: uv run --no-project python scripts/test_build_agents_block.py

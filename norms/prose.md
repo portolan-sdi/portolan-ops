@@ -18,7 +18,30 @@ Technical documentation for humans (e.g., guides and tutorials) should use the [
 
 ## Development language
 
-Agents writing GitHub tickets, PRs, commit messages, etc. must use Simplified Technical English (ASD-STE100). This is enforced by [`.claude/hooks/writing_check.py`](../.claude/hooks/writing_check.py).
+Agents writing GitHub tickets, PRs, commit messages, etc. must use Simplified Technical English (ASD-STE100). [`.claude/hooks/writing_check.py`](../.claude/hooks/writing_check.py) checks part of it, as the next section says.
+
+### What enforces what
+
+| Rule | Enforced by | Where it runs |
+|---|---|---|
+| STE writing rules in issue and pull request bodies | `writing_check.py` | Claude Code, before `gh issue create`, `gh pr create`, and `gh issue edit` or `gh pr edit` with a body |
+| Issue form sections | `writing_check.py` | Claude Code, before `gh issue create` |
+| Vale and proselint rules in Markdown | `reusable-vale.yml`, and the Vale and proselint commit hooks in portolan-ops | CI on pull requests, and commits in portolan-ops where hooks are installed |
+| STE in commit message bodies and code comments | Nothing | Policy only |
+| Everything else on this page | Nothing | Policy only |
+
+The writing hook runs in Claude Code alone. Codex reads `AGENTS.md`, but it runs no hook and gets no style at session start. A Codex agent or a person runs the check by hand before filing:
+
+```bash
+python3 .claude/hooks/writing_check.py --kind pr --stdin \
+  < /absolute/path/body.md
+```
+
+That command checks the writing rules only. The issue form check runs when the hook sees `gh issue create`.
+
+A passing check means the hook found none of its patterns. Whether the text reads well is still the writer's job.
+
+Confirm what a terminology finding refers to before you apply it. A rule matches words, so it can flag a sentence about another project. Keep the technical facts as they are, whatever a lint finding says.
 
 ## Portolan conventions
 
@@ -114,27 +137,32 @@ commercial language that Vale does not own.
 
 ### Running Vale
 
+[`scripts/prose_check.sh`](../scripts/prose_check.sh) runs the check the way CI
+runs it. `reusable-vale.yml` calls the same script. The script pins the Vale
+release and the style packages. It reports every finding, then applies the
+gate. Run it from the root of the repo to check:
+
 ```bash
-vale sync
-vale .
-vale --minAlertLevel=error .
-uvx --from proselint==0.16.0 proselint check \
-  --config proselint.json \
-  README.md docs
+../portolan-ops/scripts/prose_check.sh
 ```
 
 CI decides what fails. Error-level findings block portolan-ops. Downstream pull
 requests cannot add new errors, but existing errors remain visible until each
-repo is clean.
+repo is clean. From another repo the script compares the working tree with its
+merge base on `origin/HEAD`, as a pull request would. `--base REF` picks another
+baseline.
 
 Downstream repos store no copy of the rules. `ci/vale.yml` calls
-`reusable-vale.yml`, which checks out portolan-ops and lints against the
-`.vale.ini` here. To run the same check by hand from another repo, point Vale
-at a checkout of ops:
+`reusable-vale.yml` at `v1`, which checks out portolan-ops at that tag. The
+script takes the rules from the ops checkout it lives in. To use the rules
+downstream CI uses, fetch the tags and export that tag:
 
 ```bash
-vale --config ../portolan-ops/.vale.ini --output=line .
+git -C ../portolan-ops fetch --tags
+../portolan-ops/scripts/prose_check.sh --ops-ref v1
 ```
+
+`scripts/prose_check.sh --help` lists every option.
 
 The reusable workflow accepts a `glob` input to exclude vendored prose.
 Set `glob: '!tests/fixtures/**'` under the caller's `with` block to skip

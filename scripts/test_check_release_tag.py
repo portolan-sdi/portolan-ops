@@ -37,11 +37,11 @@ class ChangedSinceTest(unittest.TestCase):
         self.assertEqual(found, [])
 
     def test_changed_files_listed(self):
-        run = fake_git(diff_out="scripts/lint_body.py\n")
+        run = fake_git(diff_out="scripts/prose_check.sh\n")
         found = check_release_tag.changed_since(
             "v1", check_release_tag.GUARDED, run=run
         )
-        self.assertEqual(found, ["scripts/lint_body.py"])
+        self.assertEqual(found, ["scripts/prose_check.sh"])
 
     def test_missing_tag_raises(self):
         with self.assertRaises(RuntimeError) as caught:
@@ -77,7 +77,7 @@ class MainTest(unittest.TestCase):
         self.assertEqual(self.run_main(fake_git()), 0)
 
     def test_exit_one_when_stale(self):
-        run = fake_git(diff_out=".github/workflows/reusable-repo-checks.yml\n")
+        run = fake_git(diff_out=".github/workflows/reusable-vale.yml\n")
         self.assertEqual(self.run_main(run), 1)
 
     def test_exit_one_when_tag_missing(self):

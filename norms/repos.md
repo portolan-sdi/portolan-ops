@@ -13,7 +13,6 @@ Use the [repo templates](../templates/repo/) to set up these files:
 | `AGENTS.md` | Synced ops norms block at the top, followed by all repo-specific agent instructions |
 | `CLAUDE.md` | One synced import line pointing to `AGENTS.md` |
 | `.github/workflows/ci.yml` | Thin caller for the repo's workflow family; see [ci.md](ci.md) |
-| `.github/workflows/repo-checks.yml` | Copied from [`ci/repo-checks.yml`](../ci/repo-checks.yml) |
 | `zizmor.yml` | Copied from the repo templates |
 
 Sync overwrites `CLAUDE.md`, so additional content there will be lost. [Issue forms](/templates/ISSUE_TEMPLATE/) must require enough information to reproduce a problem or confirm completion, with blank issues disabled. [Issue forms](#issue-forms) describes the checks that compare each issue body with its form.
@@ -40,7 +39,7 @@ Python packages should use bump-commit-triggered release workflows with PyPI tru
 
 ## Issue labels and milestones
 
-Use consistent labels and milestones so queries work across repos. Automation enforces the allowed sets. The reporter proposes a priority, and the person who triages the issue confirms or changes it.
+Use consistent labels and milestones so queries work across repos. Triage keeps each issue to the sets below. The reporter proposes a priority, and the person who triages the issue confirms or changes it.
 
 ### Labels
 
@@ -73,15 +72,11 @@ Some repos also use these specialized labels:
 | portolan-spec | `schemas`, `spec-sync`, `no-validator-change` |
 | portolan-cli | `nightly-network-failure` |
 
-<!-- human-written -->
-
-Automation removes unapproved labels from issues on their next event and comments with the removed names. To add a label, update [`issue-governance/allowed-labels.json`](../issue-governance/allowed-labels.json) and this document in the same pull request, then run [`scripts/check_label_config.py`](../scripts/check_label_config.py). The script reports repo labels that enforcement would remove; creating a label only in GitHub does not approve it.
-
-<!-- /human-written -->
+To add a label to the org set, add it to the tables above in a pull request before you create it in GitHub.
 
 ### Priority
 
-Each issue has one priority label from this set. The issue forms include a required Priority field, and automation applies the matching label:
+Each issue has one priority label from this set. The issue forms include a required Priority field. The person who triages the issue applies the matching label:
 
 | Label | Meaning | Examples |
 |---|---|---|
@@ -90,18 +85,15 @@ Each issue has one priority label from this set. The issue forms include a requi
 | `P2` | Planned | A bug with a workaround or limited to an edge case, a usability problem, performance work, an enhancement with clear demand |
 | `P3` | Backlog | A speculative feature, an exploration or spike, a long-horizon tracking issue, work that waits on another project |
 
-Keep `P0` rare. To re-rank an issue, add the new label. Automation removes the old one.
+Keep `P0` rare. To re-rank an issue, replace its priority label.
 
-The person who triages an issue applies the label in two cases. The first is an issue from a public form in portolan-registry, portolan-registry-qgis, or portolan-data. Those forms leave priority out. The second is an alert issue that a workflow opens with the `automated` label.
+Public forms in portolan-registry, portolan-registry-qgis, and portolan-data leave priority out. So do alert issues that a workflow opens with the `automated` label. Triage picks the priority for these from the table alone.
 
 ### Issue forms
 
-GitHub applies an issue form only in the web UI. `gh issue create --body` and the REST API skip it. These checks compare the body with the form:
+GitHub applies an issue form only in the web UI. `gh issue create --body` and the REST API skip it. Before filing, the synced writing hook compares the body with the form. It denies a `gh issue create` whose body lacks a required section of the form its labels select. It also denies a body it cannot read, and an issue filed through `gh api`. The hook lists the headings the body needs. The hook runs in Claude Code only, so a person or another agent runs the same check by hand (see [prose.md](prose.md#what-enforces-what)).
 
-- Before filing, the synced writing hook denies a `gh issue create` whose body lacks a required section of the form its labels select. It also denies a body it cannot read, and an issue filed through `gh api`. The hook lists the headings the body needs.
-- After filing, issue governance runs the same check. A body that fails gets `needs-rewrite` and one comment that lists the gaps. Automation removes the label when an edit fixes the body.
-
-Write each section under the form field's label as a heading, such as `### Priority`. Pass the form's type label with `--label`. Issues opened by a bot or labelled `automated` are exempt, as are issues opened before `forms_enforced_since` in [`allowed-labels.json`](../issue-governance/allowed-labels.json).
+Write each section under the form field's label as a heading, such as `### Priority`. Pass the form's type label with `--label`.
 
 ### Milestones
 
@@ -112,11 +104,11 @@ An issue can have no milestone or one of these:
 | `v1.0` | 2026-12-30 | Required for 1.0 |
 | `Post-v1.0` | None | Wanted, but does not block 1.0 |
 
-Automation removes other milestones from issues. Closed per-version milestones, such as portolan-cli's `v0.7.0`, remain as release history.
+Use no other milestone on an open issue. Closed per-version milestones, such as portolan-cli's `v0.7.0`, remain as release history.
 
 ## Project board
 
-Every issue and human-authored pull request goes on the [Portolan Releases board](https://github.com/orgs/portolan-sdi/projects/1), initially as `Ready`.
+Issues and human-authored pull requests go on the [Portolan Releases board](https://github.com/orgs/portolan-sdi/projects/1), initially as `Ready`. No ops workflow adds them, so add an item by hand.
 
 | Status | Meaning |
 |---|---|
@@ -124,21 +116,4 @@ Every issue and human-authored pull request goes on the [Portolan Releases board
 | `In progress` | Work has started |
 | `Done` | Work is complete |
 
-Bot pull requests stay off the board because Renovate, ops sync, and registry updates merge through their required checks. The workflow identifies bots through GitHub's author type, so new bots need no configuration change. Pull request labels and milestones remain unchanged.
-
-### Automation
-
-The board and issue-governance workflows use synced callers pinned to `@v1`:
-
-| Scope | Reusable workflow | Caller | Events |
-|---|---|---|---|
-| Repos with issues enabled | [`reusable-issue-governance.yml`](../.github/workflows/reusable-issue-governance.yml) | [`ci/issue-governance.yml`](../ci/issue-governance.yml) | Issue opens, reopens, transfers, changes, receives a label, or receives a milestone |
-| Every active repo | [`reusable-pr-board.yml`](../.github/workflows/reusable-pr-board.yml) | [`ci/pr-board.yml`](../ci/pr-board.yml) | Pull request opens or reopens |
-
-[`scripts/issue_governance.py`](../scripts/issue_governance.py) enforces the label, milestone, priority, and form rules. It reads the form check from [`writing_check.py`](../.claude/hooks/writing_check.py), so the hook and the workflow cannot disagree. Type labels remain the responsibility of issue forms and triage.
-
-Board updates require a `portolan-ops-sync` app token, using the organization secrets `OPS_SYNC_APP_CLIENT_ID` and `OPS_SYNC_APP_KEY`. If either is unavailable, the workflows log a warning and skip board updates. Issue label and milestone enforcement continues.
-
-The pull request caller uses `pull_request_target` to access organization credentials for fork contributions. It reads the author type and pull request number and calls the API without checking out or running contributor code. Both board callers include a `zizmor: ignore[dangerous-triggers]` comment explaining this use.
-
-Use [`scripts/backfill_pr_board.py`](../scripts/backfill_pr_board.py) to add pull requests opened before the workflow was installed or repair missed updates. The script previews changes by default; pass `--apply` to make them. Repeated runs leave existing board entries unchanged.
+Bot pull requests stay off the board because Renovate, ops sync, and registry updates merge through their required checks.

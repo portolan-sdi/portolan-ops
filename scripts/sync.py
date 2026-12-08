@@ -104,7 +104,7 @@ def commit_message(sha: str) -> str:
 
 
 def pr_body(sha: str, dests: list[str], removed: list[str] | None = None) -> str:
-    """Body for the sync PR, shaped to pass scripts/lint_body.py --kind pr.
+    """Body for the sync PR, with the pull request template's sections.
 
     The file list sits in a fenced block, so a repo receiving twenty files
     gets as readable a body as one receiving two.
@@ -381,6 +381,49 @@ def split_dests(items: list[dict]) -> tuple[list[str], list[str]]:
     return written, deleted
 
 
+def ignored_dests(repo_dir: Path, dests: list[str]) -> list[str]:
+    """Synced paths that the target repo's .gitignore matches.
+
+    `git add -A` skips an untracked ignored file, so the sync pull request
+    leaves it out with no error. rashid ignores .claude/, for example.
+    --no-index applies the patterns to tracked files too, because a
+    tracked file that matches is lost the day someone deletes it.
+    """
+    if not dests:
+        return []
+    result = subprocess.run(
+        ["git", "check-ignore", "--no-index", "--", *dests],
+        cwd=repo_dir,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    # Exit 1 means no path matched. Anything above 1 is a git error. The
+    # check only warns, so a git error warns too and the sync goes on.
+    if result.returncode > 1:
+        print(
+            f"::warning::git check-ignore failed in {repo_dir}: "
+            f"{result.stderr.strip()}",
+            file=sys.stderr,
+        )
+        return []
+    return [line for line in result.stdout.splitlines() if line.strip()]
+
+
+def ignore_warning(repo: str, ignored: list[str]) -> str:
+    """One summary suffix, and a workflow annotation on stderr."""
+    if not ignored:
+        return ""
+    paths = ", ".join(ignored)
+    print(
+        f"::warning::{repo}: .gitignore matches synced {paths}. "
+        "Sync cannot deliver an ignored file. Add a negation such as "
+        "!.claude/hooks/ to that repo's .gitignore.",
+        file=sys.stderr,
+    )
+    return f" (warning: .gitignore drops {paths})"
+
+
 def open_pr_number(repo: str) -> str:
     """Number of the open ops-sync PR, or "" when there is none."""
     return run(
@@ -418,12 +461,13 @@ def sync_repo(
         for item in items:
             apply_file(item, repo_dir)
 
+        warning = ignore_warning(repo, ignored_dests(repo_dir, split_dests(items)[0]))
         status = run(["git", "status", "--porcelain"], cwd=repo_dir)
         if not status:
-            return f"{repo}: in sync, nothing to do"
+            return f"{repo}: in sync, nothing to do{warning}"
         changed = porcelain_paths(status)
         if dry_run:
-            return f"{repo}: would open/update PR ({', '.join(changed)})"
+            return f"{repo}: would open/update PR ({', '.join(changed)}){warning}"
 
         # The push below rewrites the branch. Refuse when a person has
         # committed to it, since their fix would vanish without a trace.
@@ -485,6 +529,7 @@ def sync_repo(
             number = open_pr_number(repo)
             outcome = "opened PR"
 
+    outcome += warning
     opted_in = auto_merge_repos or set()
     if repo not in opted_in:
         return f"{repo}: {outcome}"

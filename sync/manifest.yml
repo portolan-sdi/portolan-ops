@@ -47,6 +47,8 @@ extra_branches: {}
 # every repo is clean, so a repo that brings the file back loses it again.
 #
 # Renovate replaced Dependabot and its auto-merge caller (renovate.yml).
+# The org stopped running the repo checks, the pull request board, and
+# issue governance in every repo. Their callers go with them.
 retired:
   - path: .github/dependabot.yml
     repos:
@@ -62,6 +64,57 @@ retired:
       - portolan-sdi/rashid
       - portolan-sdi/portolan-registry
       - portolan-sdi/portolan-registry-qgis
+  - path: .github/workflows/repo-checks.yml
+    repos:
+      - portolan-sdi/.github
+      - portolan-sdi/portolan-spec
+      - portolan-sdi/portolan-cli
+      - portolan-sdi/rashid
+      - portolan-sdi/portolan-registry
+      - portolan-sdi/portolan-browser
+      - portolan-sdi/portolan-skills
+      - portolan-sdi/portolan-sdi.org
+      - portolan-sdi/stac-partition-extension
+      - portolan-sdi/stac-iceberg-extension
+      - portolan-sdi/stac-osi-extension
+      - portolan-sdi/portolan-data
+      - portolan-sdi/portolan-catalog-template
+      - portolan-sdi/portolan-registry-qgis
+      - portolan-sdi/portolan-spec-site
+  - path: .github/workflows/issue-governance.yml
+    repos:
+      - portolan-sdi/.github
+      - portolan-sdi/portolan-spec
+      - portolan-sdi/portolan-cli
+      - portolan-sdi/rashid
+      - portolan-sdi/portolan-registry
+      - portolan-sdi/portolan-browser
+      - portolan-sdi/portolan-skills
+      - portolan-sdi/portolan-sdi.org
+      - portolan-sdi/stac-partition-extension
+      - portolan-sdi/stac-iceberg-extension
+      - portolan-sdi/stac-osi-extension
+      - portolan-sdi/portolan-data
+      - portolan-sdi/portolan-catalog-template
+      - portolan-sdi/portolan-registry-qgis
+      - portolan-sdi/portolan-spec-site
+  - path: .github/workflows/pr-board.yml
+    repos:
+      - portolan-sdi/.github
+      - portolan-sdi/portolan-spec
+      - portolan-sdi/portolan-cli
+      - portolan-sdi/rashid
+      - portolan-sdi/portolan-registry
+      - portolan-sdi/portolan-browser
+      - portolan-sdi/portolan-skills
+      - portolan-sdi/portolan-sdi.org
+      - portolan-sdi/stac-partition-extension
+      - portolan-sdi/stac-iceberg-extension
+      - portolan-sdi/stac-osi-extension
+      - portolan-sdi/portolan-data
+      - portolan-sdi/portolan-catalog-template
+      - portolan-sdi/portolan-registry-qgis
+      - portolan-sdi/portolan-spec-site
 
 sync:
   # --- Org profile + community health files -> the .github repo.
@@ -229,8 +282,8 @@ sync:
 
   # --- Agent norms -> active repos.
   # portolan-catalog-template is one of them. It is a template repo, so a
-  # catalog generated from it starts with the org norms, the writing hook,
-  # and the repo checks already in place.
+  # catalog generated from it starts with the org norms and the writing
+  # hook already in place.
   # The block is generated from ops' own AGENTS.md by
   # scripts/build_agents_block.py, which points its links at ops.
   # Only the delimited block is managed; repo-specific content below it
@@ -409,50 +462,11 @@ sync:
       - repo: portolan-sdi/portolan-spec-site
         dest: .claude/settings.json
 
-  # --- Repo checks -> every active repo.
-  # The only synced caller. It takes no repo-specific inputs, so one file
-  # serves the whole org and the rules stay comparable across it
-  # (norms/ci.md, "The repo checks"). The zizmor policy travels with it:
-  # the caller names @v1, and zizmor rejects a tag without the policy.
-  - src: ci/repo-checks.yml
-    targets:
-      - repo: portolan-sdi/.github
-        dest: .github/workflows/repo-checks.yml
-      - repo: portolan-sdi/portolan-spec
-        dest: .github/workflows/repo-checks.yml
-      - repo: portolan-sdi/portolan-cli
-        dest: .github/workflows/repo-checks.yml
-      - repo: portolan-sdi/rashid
-        dest: .github/workflows/repo-checks.yml
-      - repo: portolan-sdi/portolan-registry
-        dest: .github/workflows/repo-checks.yml
-      - repo: portolan-sdi/portolan-browser
-        dest: .github/workflows/repo-checks.yml
-      - repo: portolan-sdi/portolan-skills
-        dest: .github/workflows/repo-checks.yml
-      - repo: portolan-sdi/portolan-sdi.org
-        dest: .github/workflows/repo-checks.yml
-      - repo: portolan-sdi/stac-partition-extension
-        dest: .github/workflows/repo-checks.yml
-      - repo: portolan-sdi/stac-iceberg-extension
-        dest: .github/workflows/repo-checks.yml
-      - repo: portolan-sdi/stac-osi-extension
-        dest: .github/workflows/repo-checks.yml
-      - repo: portolan-sdi/portolan-data
-        dest: .github/workflows/repo-checks.yml
-      - repo: portolan-sdi/portolan-catalog-template
-        dest: .github/workflows/repo-checks.yml
-      - repo: portolan-sdi/portolan-registry-qgis
-        dest: .github/workflows/repo-checks.yml
-      - repo: portolan-sdi/portolan-spec-site
-        dest: .github/workflows/repo-checks.yml
-
-
   # --- Prose linting -> every repo with prose. The rules live in styles/
   # and .vale.ini here, and the reusable workflow fetches them, so a repo
-  # takes only this caller. It reports without failing. Move a repo to
-  # `fail-on: error` once its prose is clean. portolan-ops keeps its own
-  # caller in the working tree, pointing at this commit.
+  # takes only this caller. It runs on pull requests and fails only on new
+  # errors. portolan-ops runs the same rules through the Vale hook in its
+  # check workflow.
   #
   # .github is left out. It carries no working tree.
   - src: ci/vale.yml
@@ -488,9 +502,10 @@ sync:
 
   # --- Link checking -> every repo with a working tree. The rules live in
   # lychee/org.toml and the pinned binary in scripts/lychee.sh, and the
-  # reusable workflow fetches both, so a repo takes only this caller. A repo
-  # keeps its own exceptions in lychee.toml and .lycheeignore, which sync
-  # never writes. portolan-ops keeps its own caller, pointing at this commit.
+  # reusable workflow fetches both, so a repo takes only this caller. The
+  # caller runs weekly and on dispatch. A repo keeps its own exceptions in
+  # lychee.toml and .lycheeignore, which sync never writes. portolan-ops
+  # keeps its own caller, pointing at this commit.
   #
   # .github is left out. It carries no working tree.
   - src: ci/links.yml
@@ -524,82 +539,6 @@ sync:
       - repo: portolan-sdi/portolan-spec-site
         dest: .github/workflows/links.yml
 
-  # --- Issue governance -> every repo with issues enabled.
-  # The rules and the canonical label set live here, in scripts/ and
-  # issue-governance/. portolan-ops keeps its own caller in the working tree,
-  # because sync never writes to the repo it runs from, and that caller
-  # points at this commit so a rule change is tested by its own pull request.
-  - src: ci/issue-governance.yml
-    targets:
-      - repo: portolan-sdi/.github
-        dest: .github/workflows/issue-governance.yml
-      - repo: portolan-sdi/portolan-spec
-        dest: .github/workflows/issue-governance.yml
-      - repo: portolan-sdi/portolan-cli
-        dest: .github/workflows/issue-governance.yml
-      - repo: portolan-sdi/rashid
-        dest: .github/workflows/issue-governance.yml
-      - repo: portolan-sdi/portolan-registry
-        dest: .github/workflows/issue-governance.yml
-      - repo: portolan-sdi/portolan-browser
-        dest: .github/workflows/issue-governance.yml
-      - repo: portolan-sdi/portolan-skills
-        dest: .github/workflows/issue-governance.yml
-      - repo: portolan-sdi/portolan-sdi.org
-        dest: .github/workflows/issue-governance.yml
-      - repo: portolan-sdi/stac-partition-extension
-        dest: .github/workflows/issue-governance.yml
-      - repo: portolan-sdi/stac-iceberg-extension
-        dest: .github/workflows/issue-governance.yml
-      - repo: portolan-sdi/stac-osi-extension
-        dest: .github/workflows/issue-governance.yml
-      - repo: portolan-sdi/portolan-data
-        dest: .github/workflows/issue-governance.yml
-      - repo: portolan-sdi/portolan-catalog-template
-        dest: .github/workflows/issue-governance.yml
-      - repo: portolan-sdi/portolan-registry-qgis
-        dest: .github/workflows/issue-governance.yml
-      - repo: portolan-sdi/portolan-spec-site
-        dest: .github/workflows/issue-governance.yml
-
-  # --- Pull request board -> every active repo.
-  # The rule lives here, in reusable-pr-board.yml. It puts a pull request a
-  # person opens on the org project board and leaves bot pull requests off
-  # it. portolan-ops keeps its own caller in the working tree, because sync
-  # never writes to the repo it runs from.
-  - src: ci/pr-board.yml
-    targets:
-      - repo: portolan-sdi/.github
-        dest: .github/workflows/pr-board.yml
-      - repo: portolan-sdi/portolan-spec
-        dest: .github/workflows/pr-board.yml
-      - repo: portolan-sdi/portolan-cli
-        dest: .github/workflows/pr-board.yml
-      - repo: portolan-sdi/rashid
-        dest: .github/workflows/pr-board.yml
-      - repo: portolan-sdi/portolan-registry
-        dest: .github/workflows/pr-board.yml
-      - repo: portolan-sdi/portolan-browser
-        dest: .github/workflows/pr-board.yml
-      - repo: portolan-sdi/portolan-skills
-        dest: .github/workflows/pr-board.yml
-      - repo: portolan-sdi/portolan-sdi.org
-        dest: .github/workflows/pr-board.yml
-      - repo: portolan-sdi/stac-partition-extension
-        dest: .github/workflows/pr-board.yml
-      - repo: portolan-sdi/stac-iceberg-extension
-        dest: .github/workflows/pr-board.yml
-      - repo: portolan-sdi/stac-osi-extension
-        dest: .github/workflows/pr-board.yml
-      - repo: portolan-sdi/portolan-data
-        dest: .github/workflows/pr-board.yml
-      - repo: portolan-sdi/portolan-catalog-template
-        dest: .github/workflows/pr-board.yml
-      - repo: portolan-sdi/portolan-registry-qgis
-        dest: .github/workflows/pr-board.yml
-      - repo: portolan-sdi/portolan-spec-site
-        dest: .github/workflows/pr-board.yml
-
   # --- Registry bot auto-merge -> website coverage refreshes.
   - src: ci/registry-bot-automerge.yml
     targets:
@@ -617,6 +556,8 @@ sync:
       - repo: portolan-sdi/portolan-registry-qgis
         dest: codecov.yml
 
+  # The zizmor policy lets a caller name the moving v1 tag. The Vale and
+  # links callers above do, and zizmor rejects a tag without the policy.
   - src: templates/repo/zizmor.yml
     targets:
       - repo: portolan-sdi/portolan-spec
@@ -699,8 +640,8 @@ sync:
   # Renovate turns an ops v2 release into a PR downstream, so a caller
   # that pins the major tag needs nothing else to hear about it.
   #
-  # zizmor.yml already reaches every active repo above, shipped with the
-  # repo checks, so a family caller needs no separate entry for it.
+  # zizmor.yml already reaches every active repo above, so a family
+  # caller needs no separate entry for it.
   # - src: ci/stac-extension/ci.yml
   #   targets:
   #     - repo: portolan-sdi/stac-partition-extension

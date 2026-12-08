@@ -3,9 +3,9 @@
 # Other repos run ci/links.yml, which pins v1.
 name: Links
 
+# A pull request runs the strict offline check. A push to main runs
+# nothing more, because its pull request already checked the same tree.
 on:
-  push:
-    branches: [main]
   pull_request:
   schedule:
     - cron: "47 7 * * 2"

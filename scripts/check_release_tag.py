@@ -22,14 +22,9 @@ import sys
 # Files whose behavior downstream repos consume through the tag. A change
 # here that the tag does not carry means the fleet runs stale rules.
 GUARDED = (
-    ".github/workflows/reusable-repo-checks.yml",
-    "scripts/lint_body.py",
-    "scripts/check_repo_layout.py",
-    ".github/workflows/reusable-issue-governance.yml",
-    ".github/workflows/reusable-pr-board.yml",
-    "scripts/issue_governance.py",
-    "issue-governance/allowed-labels.json",
+    ".github/workflows/reusable-python-ci.yml",
     ".github/workflows/reusable-vale.yml",
+    "scripts/prose_check.sh",
     ".vale.ini",
     "styles/**",
     "proselint.json",

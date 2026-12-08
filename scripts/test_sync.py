@@ -10,6 +10,7 @@ The git/gh plumbing in sync_repo stays untested here. The sync workflow's
 dry-run exercises it.
 """
 
+import importlib.util
 import json
 import subprocess
 import sys
@@ -19,9 +20,23 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import lint_body
 
 import sync
+
+_HOOK = Path(__file__).resolve().parent.parent / ".claude" / "hooks"
+_spec = importlib.util.spec_from_file_location(
+    "writing_check", _HOOK / "writing_check.py"
+)
+assert _spec and _spec.loader
+writing_check = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(writing_check)
+
+
+def heading_problems(body: str) -> list[str]:
+    """Pull request template problems the writing hook finds in a body."""
+    findings, _ = writing_check.review(body, "pr")
+    return [f.rule for f in findings if f.rule.startswith("HEADING_")]
+
 
 # A repo receiving many files must still get a valid body, since the
 # list lives in a fenced block that the budget does not count.
@@ -194,9 +209,7 @@ class UpdatePathTest(unittest.TestCase):
         summary, calls = self.sync("7")
         body = self.edit_body(calls)
         self.assertIsNotNone(body)
-        self.assertEqual(
-            lint_body.check(body, "pr", author="portolan-ops-sync[bot]"), []
-        )
+        self.assertEqual(heading_problems(body), [])
         self.assertIn("LICENSE", body)
         self.assertIn("body", summary)
 
@@ -204,6 +217,59 @@ class UpdatePathTest(unittest.TestCase):
         _, calls = self.sync("")
         self.assertIsNone(self.edit_body(calls))
         self.assertTrue(any(cmd[:3] == ["gh", "pr", "create"] for cmd in calls))
+
+
+class IgnoredDestsTest(unittest.TestCase):
+    """A synced path the target repo ignores never lands. Sync says so."""
+
+    def repo(self, gitignore: str) -> Path:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        (root / ".gitignore").write_text(gitignore, encoding="utf-8")
+        return root
+
+    def test_an_ignored_synced_path_is_reported(self):
+        root = self.repo(".claude/\n")
+        dests = [".claude/hooks/writing_check.py", "AGENTS.md"]
+        self.assertEqual(
+            sync.ignored_dests(root, dests), [".claude/hooks/writing_check.py"]
+        )
+
+    def test_a_negation_clears_the_report(self):
+        root = self.repo(".claude/*\n!.claude/hooks/\n")
+        dests = [".claude/hooks/writing_check.py"]
+        self.assertEqual(sync.ignored_dests(root, dests), [])
+
+    def test_no_gitignore_reports_nothing(self):
+        root = self.repo("")
+        self.assertEqual(sync.ignored_dests(root, ["AGENTS.md"]), [])
+
+    def test_a_git_error_reports_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(sync.ignored_dests(Path(tmp), ["AGENTS.md"]), [])
+
+    def test_the_summary_carries_the_warning(self):
+        def fake_run(cmd, cwd=None):
+            if cmd[:2] == ["git", "rev-parse"] and "--abbrev-ref" in cmd:
+                return "main"
+            if cmd[:2] == ["git", "status"]:
+                return " M LICENSE"
+            return ""
+
+        original_run, original_ignored = sync.run, sync.ignored_dests
+        sync.run = fake_run
+        sync.ignored_dests = lambda repo_dir, dests: [".claude/settings.json"]
+        try:
+            summary = sync.sync_repo(
+                "org/a",
+                [{"src": "LICENSE", "dest": "LICENSE", "mode": "copy"}],
+                dry_run=True,
+            )
+        finally:
+            sync.run, sync.ignored_dests = original_run, original_ignored
+        self.assertIn(".gitignore drops .claude/settings.json", summary)
 
 
 MODIFIED = "GraphQL: Base branch was modified. Review and try the merge again."
@@ -319,12 +385,9 @@ class ProvenanceTest(unittest.TestCase):
     def test_pr_body_without_removals_says_nothing_about_them(self):
         self.assertNotIn("removes", sync.pr_body("abc123def456", ["LICENSE"]))
 
-    def test_pr_body_passes_the_body_check(self):
-        # The repo checks read every sync PR body. The sync app's login is
-        # exempt as a generated body, which covers the issue-reference
-        # rule (sync has no ticket). The shape rules still hold: assert
-        # the body would pass for a person, missing reference aside, so a
-        # regression in the shape turns up here and not in twelve
+    def test_pr_body_follows_the_template(self):
+        # Every sync PR body carries the template's sections in order, so
+        # a regression in the shape turns up here and not in twelve
         # downstream pull requests.
         cases = (
             (["LICENSE"], []),
@@ -335,16 +398,7 @@ class ProvenanceTest(unittest.TestCase):
         for dests, removed in cases:
             with self.subTest(count=len(dests), removed=len(removed)):
                 body = sync.pr_body("abc123def456", dests, removed)
-                self.assertEqual(
-                    lint_body.check(body, "pr", author="portolan-ops-sync[bot]"),
-                    [],
-                )
-                shape_problems = [
-                    p
-                    for p in lint_body.check(body, "pr")
-                    if "No issue is referenced" not in p
-                ]
-                self.assertEqual(shape_problems, [])
+                self.assertEqual(heading_problems(body), [])
 
     def test_ops_sha_reports_a_short_hash(self):
         sha = sync.ops_sha()

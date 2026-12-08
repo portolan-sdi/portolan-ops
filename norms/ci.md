@@ -12,7 +12,7 @@ Maintainers who release CI, add repos, or change branch protection follow [maint
 | STAC extensions | `reusable-stac-ext.yml` | stac-partition-extension, stac-iceberg-extension |
 | Web apps | `reusable-web-ci.yml` | portolan-sdi.org, portolan-browser |
 
-Every repo also runs `reusable-repo-checks.yml`. Release, deployment, and end-to-end workflows stay in each repo beside the shared caller.
+Release, deployment, and end-to-end workflows stay in each repo beside the shared caller.
 
 ## Workflow rules
 
@@ -55,6 +55,8 @@ Set a timeout on every job. Lint and audit jobs get 15 minutes. Test matrices ge
 - Ruff's `C901` and `PLR09` rules are the complexity gate. Select them in `[tool.ruff.lint]`.
 - Test invariants with Hypothesis property tests, not only fixed examples.
 - Keep Ubuntu in the test matrix for pull requests. Codecov and diff-cover run only there.
+- `reusable-python-ci.yml` sets `UV_PYTHON` in each test cell, so the cell runs its matrix Python even when `.python-version` pins another. A step fails the cell when the interpreter differs.
+- A pull request runs Ubuntu at every version in `python-versions`, plus one Windows cell at 3.13. A push to `main` adds one macOS cell. A schedule or a manual dispatch runs every OS at every version. The `runner-linux` input names the runner for every Linux job.
 
 ## Dependency updates
 
@@ -65,25 +67,10 @@ Renovate updates dependencies. `renovate.yml` runs it every hour as the portolan
 - Vale and its style packages use the `vale` group so prose failures do not block other updates.
 - A release must be 7 days old before Renovate proposes it.
 - Security fixes skip the schedule and the 7-day delay.
-- A daily lock-file refresh moves transitive dependencies. It clears a `pip-audit` failure that comes from a transitive pin.
+- A weekly lock-file refresh, early on Monday (UTC), moves transitive dependencies. It clears a `pip-audit` failure that comes from a transitive pin. To clear one sooner, tick the refresh under "Awaiting Schedule" on the Dependency Dashboard.
 - Each repo has a Dependency Dashboard issue that lists pending and held updates.
 
 A repo that needs an exception adds a `renovate.json5` with only the exception, and a comment that gives the reason. To review one package by hand before it merges, set `automerge: false` in a `packageRules` entry for it.
-
-## Pull request check
-
-The check fails when a required section is missing or empty, when the body references no issue, or when a behavior change has no pasted evidence.
-
-The template offers two waivers. Tick at most one.
-
-| Waiver | Use it when |
-|---|---|
-| No behavior change | The change covers docs, chores, or CI and alters no behavior. |
-| Previously reviewed changes | The pull request merges a release branch, and each change in it was verified on its own. |
-
-A waiver removes the issue and evidence requirements. Every section is still required. A checkbox inside a fenced code block does not count.
-
-The check enforces structure, not quality or length. Never compress evidence to make a body shorter.
 
 ## Writing hook
 
@@ -93,13 +80,32 @@ The check enforces structure, not quality or length. Never compress evidence to 
 <!-- ste-ok: RULE_ID reason -->
 ```
 
-The reason is required. The hook reads `--body` and `--body-file` but cannot see a body passed through a heredoc. A pass means the body has none of the patterns the hook matches. It says nothing about tone or padding.
+The reason is required. The hook reads `--body`, `--body-file path`, and `--body-file=path`. The hook reads no body from a heredoc, `$(...)`, or a shell variable. It resolves a relative path against its own directory, so a `cd` earlier in the command does not apply. A pass means the body has none of the patterns the hook matches. It says nothing about tone or padding.
+
+The hook is a Claude Code hook. Codex and people run the same check by hand. To publish a pull request body:
+
+1. Write the body to a file at an absolute path, in its own command.
+2. Check it:
+
+   ```bash
+   python3 .claude/hooks/writing_check.py --kind pr --stdin \
+     < /absolute/path/body.md
+   ```
+
+3. Fix every finding, then create the pull request:
+
+   ```bash
+   gh pr create --title "fix: ..." \
+     --body-file /absolute/path/body.md
+   ```
+
+Use `--kind issue` for an issue body. The `--stdin` check covers the writing rules only. The issue form check runs when the hook sees `gh issue create`.
 
 ## Prose and links
 
 Vale and proselint check Markdown. See [prose.md](prose.md).
 
-lychee checks relative links and anchors on every push and pull request, and checks external URLs weekly. To check locally, run this from a repo with portolan-ops checked out beside it:
+The synced `links.yml` checks external URLs weekly and on a manual dispatch. It keeps one "Broken external links" issue current. portolan-ops also checks relative links and anchors on its own pull requests. To check a repo locally, run this from a repo with portolan-ops checked out beside it:
 
 ```bash
 ../portolan-ops/scripts/lychee.sh --offline .
@@ -115,7 +121,7 @@ A site with a build step adds a `site-links` job that passes the built site to `
 |---|---|
 | Which files sync to which repos | `sync/manifest.yml`, `scripts/sync.py` |
 | Sync auto-merge and retired files | `sync/manifest.yml`, `scripts/sync.py` |
-| Workflow and setting repair | `automation-reconcile.yml` |
+| Workflow and setting repair, daily | `automation-reconcile.yml` |
 | Nightly security audit | `reusable-security-audit.yml` |
 | Dependency and tool version updates | `renovate.yml`, `renovate/default.json5`, `renovate/global.json5` |
-| Agent file layout | `scripts/check_repo_layout.py`, `scripts/build_agents_block.py` |
+| Synced `AGENTS.md` block | `scripts/build_agents_block.py` |
