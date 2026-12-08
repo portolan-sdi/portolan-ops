@@ -42,6 +42,7 @@ from __future__ import annotations
 import argparse
 import bisect
 import json
+import logging
 import re
 import shlex
 import sys
@@ -1511,5 +1512,7 @@ if __name__ == "__main__":
         sys.exit(main())
     except SystemExit:
         raise
-    except Exception:  # noqa: BLE001 - fail open, never block the author.
+    except Exception:
+        # Fail open: a crash in this check must never block the author.
+        logging.exception("writing_check.py crashed, so the write goes ahead")
         sys.exit(0)
