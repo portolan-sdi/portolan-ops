@@ -57,7 +57,7 @@ To let a repo's required checks merge its sync pull request, add the repo to `au
 
 ## Branch protection
 
-`sync/protection.yml` records the required checks and review count for each protected branch. Every branch requires the jobs that build and test the repo. Renovate merges every update on the required checks alone. A branch that requires no check carries a `note` that says why.
+`sync/protection.yml` records the required checks and review count for each protected branch. Each branch requires the jobs that build and test its repo. Renovate merges every update on the required checks alone. When a branch has no required check, its `note` says why.
 
 All branches set `reviews: 0`. A maintainer cannot approve their own work, and auto-merge ignores admin bypass. In portolan-cli#777, a review requirement blocked a sync pull request whose checks passed.
 
