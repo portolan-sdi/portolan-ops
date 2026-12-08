@@ -14,6 +14,7 @@ import io
 import sys
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -205,7 +206,221 @@ class AuditTest(unittest.TestCase):
         self.assertIn("UNREADABLE", out)
 
 
+def with_answer(payload, error=""):
+    """Patch gh_api to answer one recorded payload."""
+
+    @contextlib.contextmanager
+    def patched():
+        original = audit.gh_api
+        audit.gh_api = lambda path: (payload, error)
+        try:
+            yield
+        finally:
+            audit.gh_api = original
+
+    return patched()
+
+
+# GET repos/{repo}/code-security-configuration, trimmed.
+CONFIGURATION = {
+    "status": "enforced",
+    "configuration": {
+        "id": 286490,
+        "dependency_graph": "enabled",
+        "dependabot_alerts": "enabled",
+        "dependabot_security_updates": "enabled",
+    },
+}
+
+
+class SecurityUpdatesTest(unittest.TestCase):
+    def test_enabled_reads_as_on(self):
+        with with_answer({"enabled": True, "paused": False}):
+            self.assertEqual(audit.security_updates("org/a"), (True, ""))
+
+    def test_disabled_reads_as_off(self):
+        with with_answer({"enabled": False, "paused": False}):
+            self.assertEqual(audit.security_updates("org/a"), (False, ""))
+
+    def test_not_found_reads_as_off(self):
+        # GitHub answers 404 when Dependabot is off for the repo.
+        with with_answer(None, "gh: Not Found (HTTP 404)"):
+            self.assertEqual(audit.security_updates("org/a"), (False, ""))
+
+    def test_forbidden_is_unreadable(self):
+        with with_answer(None, "gh: Resource not accessible (HTTP 403)"):
+            value, error = audit.security_updates("org/a")
+        self.assertIsNone(value)
+        self.assertIn("403", error)
+
+
+class VulnerabilityAlertsTest(unittest.TestCase):
+    def test_no_content_reads_as_on(self):
+        # 204 with no body: gh prints nothing, which decodes to None.
+        with with_answer(None, ""):
+            self.assertEqual(audit.vulnerability_alerts("org/a"), (True, ""))
+
+    def test_not_found_reads_as_off(self):
+        with with_answer(None, "gh: Vulnerability alerts are disabled. (HTTP 404)"):
+            self.assertEqual(audit.vulnerability_alerts("org/a"), (False, ""))
+
+    def test_forbidden_is_unreadable(self):
+        with with_answer(None, "gh: Resource not accessible (HTTP 403)"):
+            value, _ = audit.vulnerability_alerts("org/a")
+        self.assertIsNone(value)
+
+
+class DependencyGraphTest(unittest.TestCase):
+    def test_enabled_in_the_configuration_reads_as_on(self):
+        with with_answer(CONFIGURATION):
+            self.assertEqual(audit.dependency_graph("org/a"), (True, ""))
+
+    def test_disabled_in_the_configuration_reads_as_off(self):
+        payload = {
+            "status": "attached",
+            "configuration": {"dependency_graph": "disabled"},
+        }
+        with with_answer(payload):
+            self.assertEqual(audit.dependency_graph("org/a"), (False, ""))
+
+    def test_no_configuration_is_unreadable(self):
+        with with_answer(None, ""):
+            value, error = audit.dependency_graph("org/a")
+        self.assertIsNone(value)
+        self.assertIn("no code security configuration", error)
+
+    def test_a_detached_configuration_is_unreadable(self):
+        payload = dict(CONFIGURATION, status="detached")
+        with with_answer(payload):
+            value, error = audit.dependency_graph("org/a")
+        self.assertIsNone(value)
+        self.assertIn("detached", error)
+
+
+class AuditDependabotTest(unittest.TestCase):
+    WANTED: ClassVar[dict[str, bool]] = {
+        "security_updates": False,
+        "vulnerability_alerts": True,
+        "dependency_graph": True,
+    }
+
+    def run_audit(self, live):
+        original = audit.live_dependabot
+        audit.live_dependabot = lambda repo: live
+        try:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = audit.audit_dependabot(["org/a"], self.WANTED)
+        finally:
+            audit.live_dependabot = original
+        return code, out.getvalue()
+
+    def live(self, **kw):
+        values = {name: (value, "") for name, value in self.WANTED.items()}
+        values.update(kw)
+        return values
+
+    def test_matching_repo_exits_zero(self):
+        code, out = self.run_audit(self.live())
+        self.assertEqual(code, 0)
+        self.assertIn("| org/a | off/off | on/on | on/on |", out)
+
+    def test_security_updates_left_on_exits_nonzero(self):
+        # The case after Dependabot retired: dependabot.yml was gone, but the
+        # repo setting still opened security pull requests.
+        code, out = self.run_audit(self.live(security_updates=(True, "")))
+        self.assertEqual(code, 1)
+        self.assertIn("**off/on**", out)
+
+    def test_alerts_turned_off_exits_nonzero(self):
+        # Renovate reads the alerts. With them off it opens no security fix.
+        code, out = self.run_audit(self.live(vulnerability_alerts=(False, "")))
+        self.assertEqual(code, 1)
+        self.assertIn("**on/off**", out)
+
+    def test_unreadable_setting_exits_nonzero(self):
+        code, out = self.run_audit(self.live(dependency_graph=(None, "HTTP 403")))
+        self.assertEqual(code, 1)
+        self.assertIn("UNREADABLE: HTTP 403", out)
+
+
+class MainTest(unittest.TestCase):
+    def run_main(self, gates, settings):
+        saved = (audit.audit, audit.audit_dependabot, sys.argv)
+        audit.audit = lambda entries: gates
+        audit.audit_dependabot = lambda repos, wanted: settings
+        sys.argv = ["check_protection.py"]
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                return audit.main()
+        finally:
+            audit.audit, audit.audit_dependabot, sys.argv = saved
+
+    def test_either_table_differing_exits_nonzero(self):
+        self.assertEqual(self.run_main(0, 0), 0)
+        self.assertEqual(self.run_main(1, 0), 1)
+        self.assertEqual(self.run_main(0, 1), 1)
+
+    def test_each_repo_is_read_once(self):
+        # portolan-cli has two branches in the record, and one row of settings.
+        seen = []
+        saved = (audit.audit, audit.audit_dependabot, sys.argv)
+        audit.audit = lambda entries: 0
+        audit.audit_dependabot = lambda repos, wanted: seen.extend(repos) or 0
+        sys.argv = ["check_protection.py"]
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                audit.main()
+        finally:
+            audit.audit, audit.audit_dependabot, sys.argv = saved
+        self.assertEqual(len(seen), len(set(seen)))
+        self.assertIn("portolan-sdi/portolan-cli", seen)
+
+
+class LoadDependabotTest(unittest.TestCase):
+    def load(self, data):
+        original = audit.read_record
+        audit.read_record = lambda: data
+        try:
+            return audit.load_dependabot()
+        finally:
+            audit.read_record = original
+
+    def test_a_missing_map_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self.load({"protected": []})
+
+    def test_a_missing_setting_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self.load({"dependabot": {"security_updates": False}})
+
+    def test_a_non_boolean_value_is_refused(self):
+        # YAML reads "off" as a string when it is quoted. The audit must not
+        # compare a string with a live boolean.
+        data = {
+            "dependabot": {
+                "security_updates": "off",
+                "vulnerability_alerts": True,
+                "dependency_graph": True,
+            }
+        }
+        with self.assertRaises(SystemExit):
+            self.load(data)
+
+
 class RecordTest(unittest.TestCase):
+    def test_dependabot_security_updates_stay_off(self):
+        # Renovate owns security pull requests. Dependabot alerts and the
+        # dependency graph stay on, because Renovate reads the alerts.
+        self.assertEqual(
+            audit.load_dependabot(),
+            {
+                "security_updates": False,
+                "vulnerability_alerts": True,
+                "dependency_graph": True,
+            },
+        )
+
     def test_every_entry_is_well_formed(self):
         entries = audit.load_record()
         for entry in entries:

@@ -1,8 +1,10 @@
-# Weekly protection audit: compares each repo's required checks against
-# sync/protection.yml. A repo that moves from classic protection to a
-# ruleset keeps none of its old contexts, and nothing reports that. This
-# job does, and keeps one tracking issue open in ops while anything
-# differs. It only reads.
+# Weekly protection audit: compares each repo's required checks and
+# Dependabot settings against sync/protection.yml. A repo that moves from
+# classic protection to a ruleset keeps none of its old contexts, and
+# nothing reports that. Dependabot security updates is a repo setting apart
+# from dependabot.yml, and nothing reports it either. This job does, and
+# keeps one tracking issue open in ops while anything differs. It only
+# reads.
 name: Protection audit
 
 on:
@@ -57,9 +59,9 @@ jobs:
           print("list=" + ",".join(names))
           PY
 
-      # Classic branch protection answers only to administration:read.
-      # Without it every protection-regime row reads UNREADABLE, which
-      # fails the run rather than reporting a clean fleet.
+      # Classic branch protection and the three Dependabot settings answer
+      # only to administration:read. Without it those rows read UNREADABLE,
+      # which fails the run rather than reporting a clean fleet.
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
         with:
@@ -80,7 +82,7 @@ jobs:
             python scripts/check_protection.py > report.md || result=$?
           echo "result=$result" >> "$GITHUB_OUTPUT"
           {
-            echo "## Required checks vs sync/protection.yml"
+            echo "## Required checks and Dependabot settings vs sync/protection.yml"
             echo ""
             cat report.md
           } >> "$GITHUB_STEP_SUMMARY"
@@ -107,7 +109,7 @@ jobs:
             fi
           elif [ -n "$number" ]; then
             gh issue close "$number" \
-              --comment "Every branch matches sync/protection.yml."
+              --comment "Every branch and repo matches sync/protection.yml."
           fi
 
       - name: Fail when anything differs
