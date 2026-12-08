@@ -312,6 +312,23 @@ class ValeStyleTest(unittest.TestCase):
                     self.checks("We nurture the community.", relative),
                 )
 
+    def test_spec_rule_names_portolan(self) -> None:
+        # The rule renames Portolan, a specification. Another body's
+        # standard keeps its word.
+        for text in (
+            "Portolan is an opinionated standard.",
+            "Portolan, an opinionated standard, ships with rules.",
+            "Portolan, an open standard, ships with rules.",
+        ):
+            with self.subTest(text=text):
+                self.assertIn("Portolan-Terms.Spec", self.checks(text, "page.md"))
+        for text in (
+            "OGC API Features is an opinionated standard.",
+            "OGC API is an open standard for publishing features.",
+        ):
+            with self.subTest(text=text):
+                self.assertNotIn("Portolan-Terms.Spec", self.checks(text, "page.md"))
+
     def test_noun_strings_exclude_possessives_and_verbs(self) -> None:
         examples = (
             "Pass the form's type label with `--label`.",

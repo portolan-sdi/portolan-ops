@@ -1,6 +1,5 @@
 # Downstream callers pin this repo's reusable workflows at v1. The tag covers
-# repo checks, issue governance, pull request tracking, prose checks, and
-# link checks.
+# the shared Python CI, prose checks, and link checks.
 # release.yml moves v1 after each green push to main. This guard is the
 # backstop: it runs after each release run and weekly, and fails while v1
 # lags main on enforcement files, as it does after a breaking change stops

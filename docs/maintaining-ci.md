@@ -45,8 +45,6 @@ After `v1` moves, close and reopen open downstream pull requests. A rerun keeps 
 
 Each repo maintains its own copy of the family caller, because repos set different inputs. Sync would overwrite them.
 
-Merge a repo's first sync pull request by hand. It adds `repo-checks.yml`, which blocks auto-merge until it is merged.
-
 To opt a Python repo into the nightly audit, copy `ci/python-package/security-audit.yml` and give it its own cron minute. Opt in only if someone will triage the issues it opens.
 
 ## Sync
@@ -59,7 +57,7 @@ To let a repo's required checks merge its sync pull request, add the repo to `au
 
 ## Branch protection
 
-`sync/protection.yml` records the required checks and review count for each protected branch. Every branch requires `checks / layout` and `checks / pull-request`, and the jobs that build and test the repo. Renovate merges every update on the required checks alone. A branch that omits a check carries a `note` that says why.
+`sync/protection.yml` records the required checks and review count for each protected branch. Every branch requires the jobs that build and test the repo. Renovate merges every update on the required checks alone. A branch that requires no check carries a `note` that says why.
 
 All branches set `reviews: 0`. A maintainer cannot approve their own work, and auto-merge ignores admin bypass. In portolan-cli#777, a review requirement blocked a sync pull request whose checks passed.
 
@@ -72,8 +70,15 @@ Update required checks with the endpoint that changes only checks:
 ```bash
 gh api -X PATCH \
   repos/OWNER/REPO/branches/main/protection/required_status_checks \
-  -f 'contexts[]=checks / layout' \
-  -f 'contexts[]=checks / pull-request'
+  -f 'contexts[]=check' \
+  -f 'contexts[]=test'
+```
+
+The call sets the whole list, so name every check the record names. To require no check at all, delete the rule:
+
+```bash
+gh api -X DELETE \
+  repos/OWNER/REPO/branches/main/protection/required_status_checks
 ```
 
 `PUT .../protection` replaces the whole object and deletes the review rules.

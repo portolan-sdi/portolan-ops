@@ -427,7 +427,7 @@ class RecordTest(unittest.TestCase):
             self.assertIn("/", entry["repo"])
             self.assertTrue(entry["branch"])
             self.assertIn(entry["regime"], audit.REGIMES)
-            self.assertTrue(entry["contexts"])
+            self.assertIsInstance(entry["contexts"], list)
             self.assertIsInstance(entry["reviews"], int)
 
     def test_no_branch_waits_for_a_review(self):
@@ -437,17 +437,28 @@ class RecordTest(unittest.TestCase):
         for entry in audit.load_record():
             self.assertEqual(entry["reviews"], 0, entry["repo"])
 
-    def test_every_branch_requires_both_org_checks_or_says_why(self):
-        # repo-checks.yml posts these two in every repo. A branch that
-        # does not require them merges without the layout and body gates,
+    def test_a_branch_with_no_check_says_why(self):
+        # A branch that requires no check merges on an admin's word alone,
         # so it has to carry a note that says why.
-        org = {"checks / layout", "checks / pull-request"}
         for entry in audit.load_record():
-            if org <= set(entry["contexts"]):
+            if entry["contexts"]:
                 continue
             note = entry.get("note", "")
             self.assertTrue(note, f"{entry['repo']} {entry['branch']}: no note")
             self.assertGreater(len(note.split()), 5)
+
+    def test_no_branch_requires_a_retired_org_check(self):
+        # repo-checks.yml is retired. A branch that still requires one of
+        # its checks waits forever, because nothing posts it.
+        retired = {"checks / layout", "checks / pull-request"}
+        for entry in audit.load_record():
+            self.assertFalse(retired & set(entry["contexts"]), entry["repo"])
+
+    def test_no_branch_requires_a_python_3_12_cell(self):
+        # reusable-python-ci.yml dropped 3.12 from its default matrix.
+        for entry in audit.load_record():
+            for context in entry["contexts"]:
+                self.assertNotIn(", 3.12)", context, entry["repo"])
 
     def test_no_repo_and_branch_pair_repeats(self):
         pairs = [(e["repo"], e["branch"]) for e in audit.load_record()]

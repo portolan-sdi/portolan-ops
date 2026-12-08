@@ -39,12 +39,6 @@ on:
 permissions:
   contents: read
 
-env:
-  # renovate: datasource=github-releases depName=vale-cli/vale
-  VALE_VERSION: 3.28.1
-  # renovate: datasource=pypi depName=proselint
-  PROSELINT_VERSION: 0.16.0
-
 jobs:
   vale:
     runs-on: ubuntu-latest
@@ -86,137 +80,29 @@ jobs:
         with:
           enable-cache: true
 
-      - name: Install Vale
+      - name: Check the prose
+        # scripts/prose_check.sh pins Vale and proselint, fetches the style
+        # packages, reports every finding, and applies the gate. A person
+        # runs the same script by hand (norms/prose.md, "Running Vale").
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download "v${VALE_VERSION}" \
-            --repo vale-cli/vale \
-            --pattern "vale_${VALE_VERSION}_Linux_64-bit.tar.gz" \
-            --output vale.tar.gz
-          tar xzf vale.tar.gz vale
-          sudo install -m 0755 vale /usr/local/bin/vale
-          vale --version
-
-      - name: Fetch the pinned style packages
-        # A GitHub release download answers 504 often enough to fail a
-        # correct pull request. The script retries before it gives up.
-        # See issue #92.
-        working-directory: ops
-        run: ./scripts/vale_sync.sh
-
-      - name: Test the Portolan rules
-        if: github.repository == 'portolan-sdi/portolan-ops'
-        working-directory: ops
-        run: python3 scripts/test_vale_styles.py
-
-      - name: Extract current website copy
-        working-directory: repo
-        env:
+          EVENT: ${{ github.event_name }}
+          FAIL_ON: ${{ inputs.fail-on }}
+          PATHS: ${{ inputs.paths }}
+          GLOB: ${{ inputs.glob }}
           MESSAGES: ${{ inputs.messages }}
-        run: |
-          if [ -f "$MESSAGES" ]; then
-            python3 ../ops/scripts/vale_messages.py extract "$MESSAGES"
-          else
-            echo "No $MESSAGES file exists."
-          fi
-
-      - name: Extract base website copy
-        if: inputs.fail-on == 'new-errors' && github.event_name == 'pull_request'
-        working-directory: base
-        env:
-          MESSAGES: ${{ inputs.messages }}
-        run: |
-          if [ -f "$MESSAGES" ]; then
-            python3 ../ops/scripts/vale_messages.py extract "$MESSAGES"
-          else
-            echo "No $MESSAGES file exists."
-          fi
-
-      - name: Report every Vale alert
-        working-directory: repo
-        env:
-          PATHS: ${{ inputs.paths }}
-          GLOB: ${{ inputs.glob }}
-        run: |
-          # shellcheck disable=SC2086
-          vale --config ../ops/.vale.ini --glob "$GLOB" \
-            --minAlertLevel suggestion \
-            --output line $PATHS || true
-
-      - name: Map website alerts to message keys
-        working-directory: repo
-        env:
-          GLOB: ${{ inputs.glob }}
-        run: |
-          if [ -f .vale-web/messages.map.json ]; then
-            vale --config ../ops/.vale.ini --glob "$GLOB" \
-              --minAlertLevel suggestion \
-              --output JSON .vale-web/messages.md \
-              | python3 ../ops/scripts/vale_messages.py remap || true
-          fi
-
-      - name: Report selected proselint findings
-        working-directory: repo
-        run: |
-          mapfile -d '' files < <(
-            git ls-files -z -- '*.md' '*.mdx' \
-              ':(exclude).claude/**' \
-              ':(exclude)policies/AI_POLICY.md' \
-              ':(exclude)policies/CODE_OF_CONDUCT.md' \
-              ':(exclude)brand/slidev-addon-portolan/example/slides.md'
-          )
-          if [ -f .vale-web/messages.md ]; then
-            files+=(.vale-web/messages.md)
-          fi
-          if ((${#files[@]})); then
-            uvx --from "proselint==$PROSELINT_VERSION" proselint check \
-              --config ../ops/proselint.json "${files[@]}" || true
-          fi
-
-      - name: Gate on every error
-        if: inputs.fail-on == 'error'
-        working-directory: repo
-        env:
-          PATHS: ${{ inputs.paths }}
-          GLOB: ${{ inputs.glob }}
-        run: |
-          # shellcheck disable=SC2086
-          vale --config ../ops/.vale.ini --glob "$GLOB" \
-            --minAlertLevel error \
-            --output line $PATHS
-
-      - name: Capture current errors
-        if: inputs.fail-on == 'new-errors' && github.event_name == 'pull_request'
-        working-directory: repo
-        env:
-          PATHS: ${{ inputs.paths }}
-          GLOB: ${{ inputs.glob }}
-        run: |
-          # shellcheck disable=SC2086
-          vale --config ../ops/.vale.ini --glob "$GLOB" \
-            --minAlertLevel error \
-            --output JSON $PATHS > ../current-vale.json || true
-
-      - name: Capture base errors
-        if: inputs.fail-on == 'new-errors' && github.event_name == 'pull_request'
-        working-directory: base
-        env:
-          PATHS: ${{ inputs.paths }}
-          GLOB: ${{ inputs.glob }}
-        run: |
-          # shellcheck disable=SC2086
-          vale --config ../ops/.vale.ini --glob "$GLOB" \
-            --minAlertLevel error \
-            --output JSON $PATHS > ../base-vale.json || true
-
-      - name: Reject new errors
-        if: inputs.fail-on == 'new-errors' && github.event_name == 'pull_request'
-        env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          git -C repo diff --name-status -z --find-renames \
-            "$BASE_SHA" "$HEAD_SHA" -- > vale-renames
-          python3 ops/scripts/compare_vale.py \
-            base-vale.json current-vale.json --renames vale-renames
+          args=(--repo repo --paths "$PATHS" --glob "$GLOB" --messages "$MESSAGES")
+          if [ "$FAIL_ON" = new-errors ]; then
+            if [ "$EVENT" = pull_request ]; then
+              args+=(--fail-on new-errors --base-dir base \
+                --base "$BASE_SHA" --head "$HEAD_SHA")
+            else
+              # Outside a pull request there is no baseline. Report only.
+              args+=(--fail-on none)
+            fi
+          else
+            args+=(--fail-on "$FAIL_ON")
+          fi
+          ops/scripts/prose_check.sh "${args[@]}"

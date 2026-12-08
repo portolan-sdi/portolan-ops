@@ -21,24 +21,40 @@ on:
   workflow_call:
     inputs:
       python-versions:
-        description: JSON array of Python versions for the test matrix.
+        description: >-
+          JSON array of Python versions. Ubuntu runs every version on
+          every event. macOS and Windows run every version only on a
+          schedule or a manual dispatch.
         type: string
-        default: '["3.11", "3.12", "3.13"]'
+        default: '["3.11", "3.13"]'
       os:
         description: >-
-          JSON array of OS names (ubuntu, macos, windows) for schedule,
-          push, and dispatch runs. Pull requests use os-pull-request.
+          JSON array of OS names (ubuntu, macos, windows). A push runs
+          each of them, and a schedule or dispatch runs each of them
+          with every Python version. A pull request runs the OS names in
+          both this list and os-pull-request.
         type: string
         default: '["ubuntu", "macos", "windows"]'
       os-pull-request:
         description: >-
-          JSON array of OS names for pull requests. Review time runs the
-          cheap matrix and the nightly runs the wide one, so a platform
-          bug surfaces before release rather than on every push. Keep
-          ubuntu in the list: the Codecov upload and the diff-cover gate
-          both run there and nowhere else.
+          JSON array of OS names for pull requests. An OS name here that
+          os leaves out does not run. Keep ubuntu in the list: the
+          Codecov upload and the diff-cover gate run there and nowhere
+          else.
         type: string
-        default: '["ubuntu"]'
+        default: '["ubuntu", "windows"]'
+      non-linux-python:
+        description: >-
+          Python version for macOS and Windows on pull requests and
+          pushes. Empty means coverage-python.
+        type: string
+        default: ""
+      runner-linux:
+        description: >-
+          Runner label for every Linux job. A repo on a self-hosted
+          runner pool sets its own label here.
+        type: string
+        default: ubuntu-latest
       sync-args:
         description: Extra args for `uv sync` (e.g. "--extra data").
         type: string
@@ -95,7 +111,7 @@ env:
 
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner-linux }}
     timeout-minutes: 15
     defaults:
       run:
@@ -132,7 +148,7 @@ jobs:
 
   security:
     if: inputs.bandit-target != ''
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner-linux }}
     timeout-minutes: 15
     defaults:
       run:
@@ -174,8 +190,64 @@ jobs:
           # shellcheck disable=SC2086
           uv run pip-audit $IGNORE_ARGS
 
+  plan:
+    # Builds the test matrix. Ubuntu runs every Python version on every
+    # event. A pull request adds one cell per other OS in both os and
+    # os-pull-request, and a push adds one cell per other OS in os, both
+    # at non-linux-python. A schedule or dispatch runs os x
+    # python-versions in full. scripts/test_python_ci_matrix.py runs this
+    # step for each event.
+    runs-on: ${{ inputs.runner-linux }}
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Plan the test matrix
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          PYTHON_VERSIONS: ${{ inputs.python-versions }}
+          OS_ALL: ${{ inputs.os }}
+          OS_PULL_REQUEST: ${{ inputs.os-pull-request }}
+          NON_LINUX_PYTHON: ${{ inputs.non-linux-python || inputs.coverage-python }}
+          RUNNER_LINUX: ${{ inputs.runner-linux }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          import os
+
+          event = os.environ["EVENT"]
+          versions = json.loads(os.environ["PYTHON_VERSIONS"])
+          os_all = json.loads(os.environ["OS_ALL"])
+          os_pr = json.loads(os.environ["OS_PULL_REQUEST"])
+          one = os.environ["NON_LINUX_PYTHON"]
+          if event in ("pull_request", "pull_request_target"):
+              names = [n for n in os_all if n in os_pr]
+          else:
+              names = list(os_all)
+          full = event not in ("pull_request", "pull_request_target", "push")
+          cells = []
+          for name in names:
+              linux = name == "ubuntu"
+              runner = os.environ["RUNNER_LINUX"] if linux else name + "-latest"
+              for version in versions if linux or full else [one]:
+                  cells.append(
+                      {"os": name, "python-version": version, "runner": runner}
+                  )
+          if not cells:
+              raise SystemExit("The test matrix is empty. Check os and os-pull-request.")
+          print("matrix=" + json.dumps({"include": cells}))
+          PY
+
   test:
-    runs-on: ${{ matrix.os }}-latest
+    needs: plan
+    # The explicit name keeps the check names "test (ubuntu, 3.13)" that
+    # branch protection requires.
+    name: test (${{ matrix.os }}, ${{ matrix.python-version }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     defaults:
       run:
@@ -190,16 +262,14 @@ jobs:
       contents: read
       # Codecov OIDC upload; no CODECOV_TOKEN secret to fan out.
       id-token: write
+    env:
+      # uv sync and uv run use this interpreter, not the one a
+      # .python-version file pins. Without it every cell ran the pinned
+      # version.
+      UV_PYTHON: ${{ matrix.python-version }}
     strategy:
       fail-fast: false
-      matrix:
-        # github.event_name resolves to the caller's event, so a pull
-        # request narrows to os-pull-request and everything else runs the
-        # full os list.
-        os: >-
-          ${{ fromJSON(github.event_name == 'pull_request'
-              && inputs.os-pull-request || inputs.os) }}
-        python-version: ${{ fromJSON(inputs.python-versions) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -219,6 +289,21 @@ jobs:
           uv python install "$PY_VERSION"
           # shellcheck disable=SC2086
           uv sync --locked $SYNC_ARGS
+
+      - name: The environment runs the matrix Python
+        env:
+          PY_VERSION: ${{ matrix.python-version }}
+        run: |
+          uv run --no-sync python - <<'PY'
+          import os
+          import sys
+
+          want = os.environ["PY_VERSION"]
+          got = "%d.%d" % sys.version_info[:2]
+          print(sys.version)
+          if got != want:
+              sys.exit(f"The environment runs Python {got}, not {want}.")
+          PY
 
       - name: Run tests
         env:

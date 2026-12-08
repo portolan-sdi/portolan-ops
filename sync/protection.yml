@@ -10,7 +10,7 @@
 #
 #   gh api -X PATCH \
 #     repos/OWNER/REPO/branches/BRANCH/protection/required_status_checks \
-#     -f 'contexts[]=checks / layout'
+#     -f 'contexts[]=ci / lint'
 #
 # See docs/maintaining-ci.md, "Branch protection".
 #
@@ -20,9 +20,14 @@
 # A repo that moves between the two silently drops its old contexts, which
 # is how portolan-cli lost the two org checks.
 #
-# Every branch requires the two org checks that repo-checks.yml posts,
-# plus whatever the repo runs of its own. A branch that omits one carries
-# a note saying why, which the tests require.
+# Each branch requires the checks the repo runs of its own. The org no
+# longer posts checks of its own into every repo. A branch that requires
+# no check carries a note saying why, which the tests require.
+#
+# A reusable-python-ci.yml caller named ci reports one check per test
+# cell, named "ci / test (OS, PYTHON)". A pull request runs ubuntu at
+# every version in python-versions, plus windows at 3.13 when the caller
+# keeps windows in its os list.
 #
 # Renovate merges every update on these checks alone, majors included, so
 # each repo requires the jobs that build and test it. A job that runs on
@@ -61,33 +66,29 @@ protected:
     branch: main
     regime: protection
     reviews: 0
-    contexts:
-      - checks / layout
-      - checks / pull-request
+    note: >-
+      The org profile repo holds community files and runs no CI of its
+      own, so no check gates it.
+    contexts: []
 
   - repo: portolan-sdi/portolan-ops
     branch: main
     regime: protection
     reviews: 0
     contexts:
-      - checks / layout
-      - checks / pull-request
       - check
 
-  # Two spec jobs report as "check": companion-pr.yaml and
-  # requirements-manifest.yaml. One context name covers both. build is the
-  # spec site, and site-links / lychee checks the links in what it built.
-  # checks validates the examples. publish-catalogs.yaml has a paths filter.
+  # Spec checks runs the examples, requirements manifest, and STAC
+  # profile tests in one job. check is the companion pull request gate.
+  # build is the spec site, and site-links / lychee checks the links in
+  # what it built. publish-catalogs.yaml has a paths filter.
   - repo: portolan-sdi/portolan-spec
     branch: main
     regime: protection
     reviews: 0
     contexts:
-      - checks / layout
-      - checks / pull-request
       - check
-      - test
-      - checks
+      - Spec checks
       - build
       - site-links / lychee
 
@@ -98,39 +99,28 @@ protected:
     regime: ruleset
     reviews: 0
     contexts:
-      - checks / layout
-      - checks / pull-request
       - CI Success
 
   - repo: portolan-sdi/portolan-cli
     branch: release/v1.0.0b0
     regime: ruleset
     reviews: 0
-    note: >-
-      The release branch omits the two org checks. It carries
-      .claude/settings.json without .claude/hooks/writing_check.py, so
-      checks / layout fails on every pull request into it
-      (portolan-sdi/portolan-cli#773). Add both contexts to the release
-      ruleset once portolan-cli cherry-picks the hook.
     contexts:
       - CI Success
 
   # rashid runs its matrix on three operating systems. Only the ubuntu
   # jobs run on a pull request, so only those can gate one. wheel-smoke
-  # installs the built wheel, and guardrail-selftest tests the CI guards.
+  # installs the built wheel. guardrail-selftest runs only when the gate
+  # config changes, so it stays out of the list.
   - repo: portolan-sdi/rashid
     branch: main
     regime: protection
     reviews: 0
     contexts:
-      - checks / layout
-      - checks / pull-request
       - ci / lint
       - ci / security
       - ci / test (ubuntu, 3.11)
-      - ci / test (ubuntu, 3.12)
       - ci / test (ubuntu, 3.13)
-      - guardrail-selftest
       - wheel-smoke
 
   # The registry runs the python-package family caller on ubuntu alone,
@@ -142,40 +132,27 @@ protected:
     regime: protection
     reviews: 0
     contexts:
-      - checks / layout
-      - checks / pull-request
       - ci / lint
       - ci / security
       - ci / test (ubuntu, 3.11)
-      - ci / test (ubuntu, 3.12)
       - ci / test (ubuntu, 3.13)
-      - Validate JSON Schema
-      - Lint JSON Files
-      - Validate Exports
+      - Registry Checks
       - Python Tests
       - validate
-      - Build Site
-      - Contract Version
 
   - repo: portolan-sdi/portolan-browser
     branch: main
     regime: protection
     reviews: 0
     contexts:
-      - checks / layout
-      - checks / pull-request
-      - lint
-      - locales
+      - checks
       - test
-      - unit-tests
 
   - repo: portolan-sdi/stac-partition-extension
     branch: main
     regime: protection
     reviews: 0
     contexts:
-      - checks / layout
-      - checks / pull-request
       - test
 
   - repo: portolan-sdi/stac-iceberg-extension
@@ -183,8 +160,6 @@ protected:
     regime: protection
     reviews: 0
     contexts:
-      - checks / layout
-      - checks / pull-request
       # The test job calls reusable-stac-ext.yml, so GitHub reports it as
       # "test / test". A job that calls a reusable workflow carries the inner
       # job name. stac-partition-extension still runs the steps inline and
@@ -196,8 +171,6 @@ protected:
     regime: protection
     reviews: 0
     contexts:
-      - checks / layout
-      - checks / pull-request
       - test
 
   # skills has three jobs of its own: ai-tells, drift, and scorers (evals).
@@ -207,9 +180,10 @@ protected:
     branch: main
     regime: protection
     reviews: 0
-    contexts:
-      - checks / layout
-      - checks / pull-request
+    note: >-
+      Its drift and eval workflows run on path filters, so a required
+      check would wait forever on a pull request outside those paths.
+    contexts: []
 
   # a11y runs the unit tests, builds the site, and runs Playwright. The
   # mirror job builds the site again, and site-links / lychee checks the
@@ -219,8 +193,6 @@ protected:
     regime: protection
     reviews: 0
     contexts:
-      - checks / layout
-      - checks / pull-request
       - a11y
       - Build and copy the site
       - site-links / lychee
@@ -230,50 +202,46 @@ protected:
     branch: main
     regime: protection
     reviews: 0
-    contexts:
-      - checks / layout
-      - checks / pull-request
+    note: >-
+      The repo holds issues and docs only, and runs no CI on a pull
+      request.
+    contexts: []
 
   # The deploy-only repo for the rendered spec site. The build and its
-  # tests live in portolan-spec, so this repo carries the org floor alone.
+  # tests live in portolan-spec.
   - repo: portolan-sdi/portolan-spec-site
     branch: main
     regime: protection
     reviews: 0
-    contexts:
-      - checks / layout
-      - checks / pull-request
+    note: >-
+      The site builds in portolan-spec, and this repo only deploys what
+      that build dispatches, so no pull request check runs here.
+    contexts: []
 
-  # A template repo. Whoever copies it starts from what this branch holds,
-  # so it carries the same floor as every other repo. gates is ci.yml, which
-  # validates the template catalog.
+  # A template repo. gates is ci.yml, which validates the template
+  # catalog.
   - repo: portolan-sdi/portolan-catalog-template
     branch: main
     regime: protection
     reviews: 0
     contexts:
-      - checks / layout
-      - checks / pull-request
       - gates
 
   # The QGIS plugin runs the python-package family caller, so only the
-  # ubuntu jobs run on a pull request. Its own suite runs inside QGIS 3.34,
-  # 3.44, and 4.2. build is the documentation site from docs.yml, and
-  # site-links / lychee checks the links in it.
+  # ubuntu jobs run on a pull request. Its own suite runs inside QGIS 3.34
+  # and 4.2 on a pull request, and inside 3.44 on the weekly schedule.
+  # build is the documentation site from docs.yml, and site-links / lychee
+  # checks the links in it.
   - repo: portolan-sdi/portolan-registry-qgis
     branch: main
     regime: protection
     reviews: 0
     contexts:
-      - checks / layout
-      - checks / pull-request
       - ci / lint
       - ci / security
       - ci / test (ubuntu, 3.11)
-      - ci / test (ubuntu, 3.12)
       - ci / test (ubuntu, 3.13)
       - QGIS 3.34 (Qt5)
-      - QGIS 3.44 (Qt5)
       - QGIS 4.2 (Qt6)
       - build
       - site-links / lychee
@@ -284,10 +252,5 @@ protected:
     branch: main
     regime: protection
     reviews: 0
-    note: >-
-      tiles is not an ops-sync target, so it has no repo-checks.yml and
-      the two org checks never report there. Add both contexts here after
-      sync/manifest.yml writes repo-checks.yml to tiles and the checks
-      pass on a pull request.
     contexts:
       - CI summary

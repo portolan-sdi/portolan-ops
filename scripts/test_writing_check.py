@@ -113,9 +113,32 @@ class SentenceTest(unittest.TestCase):
     def test_two_sentences_split(self) -> None:
         self.assertEqual(len(self.split("The parser fails. The check passes.")), 2)
 
-    def test_list_item_is_one_unit(self) -> None:
+    def test_list_item_splits_into_sentences(self) -> None:
         body = "- One thing. Another thing.\n- A third thing.\n"
+        self.assertEqual(len(self.split(body)), 3)
+
+    def test_list_item_abbreviation_does_not_split(self) -> None:
+        self.assertEqual(len(self.split("- Use a store, e.g. S3, here.\n")), 1)
+
+    def test_lowercase_second_sentence_splits(self) -> None:
+        body = "The parser fails on a glob. then the check reports it."
         self.assertEqual(len(self.split(body)), 2)
+
+    def test_code_span_second_sentence_splits(self) -> None:
+        body = "The parser fails on a glob. `portolan check` reports it."
+        self.assertEqual(len(self.split(body)), 2)
+
+    def test_three_short_sentences_in_a_bullet_pass(self) -> None:
+        body = (
+            "- The first short sentence describes the fix. The second short "
+            "sentence describes the test. The third short sentence gives "
+            "evidence.\n"
+        )
+        self.assertEqual(blocking(body), [])
+
+    def test_a_long_sentence_in_a_bullet_still_blocks(self) -> None:
+        body = "- " + " ".join(["word"] * 24) + ".\n"
+        self.assertIn("LONG_SENTENCE", blocking(body))
 
 
 class VocabularyTest(unittest.TestCase):
@@ -169,6 +192,32 @@ class VerbFormTest(unittest.TestCase):
     def test_noun_ending_in_ing_passes(self) -> None:
         body = "The setting holds a string. The warning names the heading."
         self.assertEqual(blocking(body), [])
+
+    def test_sibling_is_a_noun(self) -> None:
+        body = "A sibling catalog exists."
+        self.assertEqual(blocking(body), [])
+        self.assertNotIn("GERUND", advisory(body))
+
+    def test_gerund_at_sentence_start_blocks(self) -> None:
+        self.assertIn("GERUND", blocking("Counting words is slow."))
+
+    def test_gerund_after_preposition_blocks(self) -> None:
+        self.assertIn("GERUND", blocking("The check ends by counting words."))
+
+    def test_participle_after_comma_blocks(self) -> None:
+        self.assertIn("GERUND", blocking("The parser drops rows, causing gaps."))
+
+    def test_gerund_starting_a_list_item_blocks(self) -> None:
+        self.assertIn("GERUND", blocking("- Counting words is slow.\n"))
+
+    def test_uncertain_ing_word_only_advises(self) -> None:
+        body = "The following steps fix it."
+        self.assertNotIn("GERUND", blocking(body))
+        self.assertIn("GERUND", advisory(body))
+
+    def test_wrapped_line_keeps_the_previous_word(self) -> None:
+        body = "The reader opens a\nfollowing file."
+        self.assertNotIn("GERUND", blocking(body))
 
     def test_passive_blocks(self) -> None:
         self.assertIn("PASSIVE", blocking("The body is checked before filing."))
@@ -593,6 +642,34 @@ class HookTest(unittest.TestCase):
     def test_a_missing_body_file_denies(self) -> None:
         reason = self.denial("gh issue create --label bug -F /nonexistent/path.md")
         self.assertIn("cannot read", reason)
+
+    def test_help_is_silent(self) -> None:
+        for command in (
+            "gh pr create --help",
+            "gh pr create -h",
+            "gh issue create --help",
+            "gh issue create -h",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.command(command), "")
+
+    def test_body_file_equals_form_is_read(self) -> None:
+        path = self.body_file("It is just wrong.\n")
+        reason = self.denial(f"gh pr create --title x --body-file={path}")
+        self.assertIn("FILLER", reason)
+
+    def test_body_file_space_form_is_read(self) -> None:
+        path = self.body_file("It is just wrong.\n")
+        reason = self.denial(f"gh pr create --title x --body-file {path}")
+        self.assertIn("FILLER", reason)
+
+    def test_body_file_equals_form_passes_a_good_body(self) -> None:
+        path = self.body_file(GOOD_PR)
+        self.assertEqual(self.command(f"gh pr create -t x --body-file={path}"), "")
+
+    def test_body_file_stdin_denies(self) -> None:
+        reason = self.denial("gh pr create --title x --body-file=-")
+        self.assertIn("/absolute/path", reason)
 
     def test_web_creation_is_left_to_the_form(self) -> None:
         self.assertEqual(self.command("gh issue create --web"), "")

@@ -42,22 +42,27 @@
   minimumReleaseAge: "7 days",
 
   // Security fixes skip the schedule, the age delay, and the PR limits.
-  // These two settings add auto-merge and the source of the alerts.
+  // Renovate's defaults already do that. The empty schedule states it, so
+  // no schedule set above can hold a security fix back.
   vulnerabilityAlerts: {
     enabled: true,
     automerge: true,
+    schedule: [],
   },
   // OSV covers direct dependencies when GitHub raises no alert.
   osvVulnerabilityAlerts: true,
 
-  // A daily relock moves transitive dependencies, which no other update
+  // A weekly relock moves transitive dependencies, which no other update
   // touches. pip-audit fails on a vulnerable transitive pin, and this is the
-  // update that clears it. Renovate passes no age delay to uv, and a delay
-  // here would also hold back the security fix.
+  // update that clears it. A direct dependency with an advisory gets its
+  // own security pull request at once, outside this schedule. To clear a
+  // transitive pin before Monday, tick the lock file maintenance entry
+  // under "Awaiting Schedule" on the repo's Dependency Dashboard. Renovate
+  // passes no age delay to uv.
   lockFileMaintenance: {
     enabled: true,
     automerge: true,
-    schedule: ["* 0-3 * * *"],
+    schedule: ["before 4am on monday"],
   },
 
   packageRules: [

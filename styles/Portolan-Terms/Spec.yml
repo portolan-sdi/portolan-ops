@@ -9,5 +9,9 @@ swap:
   'Portolan is a standard': Portolan is a specification
   'Portolan is an open standard': Portolan is an open specification
   'standard that defines a Portolan catalog': specification that defines a Portolan catalog
-  'opinionated standard': opinionated specification
-  'open standard for publishing': open specification for publishing
+  # Name Portolan in every pattern. "opinionated standard" alone also
+  # describes OGC API and other real standards, and this rule cannot tell
+  # which one a sentence means.
+  'Portolan is an opinionated standard': Portolan is an opinionated specification
+  'Portolan, an opinionated standard': Portolan, an opinionated specification
+  'Portolan, an open standard': Portolan, an open specification
