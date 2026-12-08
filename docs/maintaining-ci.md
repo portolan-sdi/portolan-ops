@@ -80,6 +80,22 @@ gh api -X PATCH \
 
 Require a check only after it has passed several times, and only if it runs on pull requests. A push-only check leaves pull requests waiting forever.
 
+## Dependabot settings
+
+Renovate opens every dependency pull request, security fixes included. Dependabot security updates stay off in every repo. Dependabot alerts and the dependency graph stay on, because Renovate reads the alerts. The `dependabot` map in `sync/protection.yml` records this, and `protection-audit.yml` reports each repo that differs.
+
+Security updates are a repo setting apart from `dependabot.yml`. A repo without that file can still have the setting on.
+
+A code security configuration for the whole org sets all three. GitHub enforces it on every repo and on new repos. Change the configuration, not one repo. Find its ID, then change the one field:
+
+```bash
+gh api orgs/portolan-sdi/code-security/configurations \
+  --jq '.[] | "\(.id) \(.name) \(.dependabot_security_updates)"'
+gh api -X PATCH \
+  orgs/portolan-sdi/code-security/configurations/CONFIG_ID \
+  -f dependabot_security_updates=disabled
+```
+
 ## Tool versions
 
 Workflows read prek and pyyaml versions from the org variables `PREK_VERSION` and `PYYAML_VERSION`, with an inline fallback. GitHub applies a change to an org variable in every repo at once, with no review. Treat it as a deployment.

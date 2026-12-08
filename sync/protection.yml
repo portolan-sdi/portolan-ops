@@ -30,6 +30,25 @@
 # auto-merge ignores the bypass that would otherwise cover an admin, so a
 # sync pull request with auto-merge armed waits forever. A repo that wants
 # reviews raises the number here first, and then a person applies it.
+
+# Dependabot settings that every repo in the record must hold.
+#
+# Renovate opens every dependency pull request, security fixes included
+# (vulnerabilityAlerts and osvVulnerabilityAlerts in renovate/default.json5).
+# Dependabot security updates is a repo setting apart from dependabot.yml,
+# and it opens a second pull request for the same advisory, which nothing
+# arms to merge. It stays off. Vulnerability alerts and the dependency
+# graph stay on, because Renovate reads the alerts.
+#
+# A code security configuration for the whole org sets all three, and
+# GitHub enforces it on every repo. Change that configuration, not a
+# single repo. See
+# docs/maintaining-ci.md, "Dependabot settings".
+dependabot:
+  security_updates: false
+  vulnerability_alerts: true
+  dependency_graph: true
+
 protected:
   - repo: portolan-sdi/.github
     branch: main
