@@ -55,6 +55,13 @@ on:
           runner pool sets its own label here.
         type: string
         default: ubuntu-latest
+      runner-windows:
+        description: >-
+          Runner label for every Windows test cell. A repo on a
+          self-hosted runner pool sets its own label here. macOS cells
+          always run on macos-latest.
+        type: string
+        default: windows-latest
       sync-args:
         description: Extra args for `uv sync` (e.g. "--extra data").
         type: string
@@ -214,6 +221,7 @@ jobs:
           OS_PULL_REQUEST: ${{ inputs.os-pull-request }}
           NON_LINUX_PYTHON: ${{ inputs.non-linux-python || inputs.coverage-python }}
           RUNNER_LINUX: ${{ inputs.runner-linux }}
+          RUNNER_WINDOWS: ${{ inputs.runner-windows }}
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json
@@ -229,10 +237,14 @@ jobs:
           else:
               names = list(os_all)
           full = event not in ("pull_request", "pull_request_target", "push")
+          runners = {
+              "ubuntu": os.environ["RUNNER_LINUX"],
+              "windows": os.environ["RUNNER_WINDOWS"],
+          }
           cells = []
           for name in names:
               linux = name == "ubuntu"
-              runner = os.environ["RUNNER_LINUX"] if linux else name + "-latest"
+              runner = runners.get(name, name + "-latest")
               for version in versions if linux or full else [one]:
                   cells.append(
                       {"os": name, "python-version": version, "runner": runner}

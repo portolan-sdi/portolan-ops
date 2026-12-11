@@ -45,6 +45,32 @@ Use `uv` for Python tooling and `uv sync --locked` for installs. A stale lockfil
 
 Set a timeout on every job. Lint and audit jobs get 15 minutes. Test matrices get 20 minutes unless measurements justify longer.
 
+## Runners
+
+Slow Linux and Windows jobs run on RunsOn, on EC2 in Radiant Earth's AWS account. Route a job with this expression:
+
+```yaml
+runs-on: >-
+  ${{
+    vars.RUNSON_ENABLED == 'true'
+    && (!github.event.pull_request
+        || github.event.pull_request.head.repo.full_name
+           == github.repository)
+    && format('runs-on={0}/runner=2cpu-linux-x64', github.run_id)
+    || 'ubuntu-latest'
+  }}
+```
+
+- Route a job when its median run takes about 2 minutes or more. RunsOn boots a VM for each job. That boot makes a shorter job slower.
+- Use `runner=16cpu-linux-x64` for the pytest suites of portolan-cli, portolan-registry, and rashid, and `runner=2cpu-linux-x64` for every other Linux job.
+- On Windows, replace the runner with `image=windows25-full-x64/family=m8i` and the fallback with `windows-latest`. Add `/cpu=16` for those three test suites. A Windows VM takes 1 to 3 minutes to boot. macOS stays on GitHub.
+- In a matrix, route only the Linux and Windows cells and fall back to `matrix.os`.
+- `reusable-python-ci.yml` takes the routed label through `runner-linux` and `runner-windows`.
+- Set `enable-cache: true` on `astral-sh/setup-uv`. Its default turns the cache off on self-hosted runners.
+- A fork pull request and a fork of the repo fall back to GitHub. Do not test `head.repo.fork`, because portolan-browser is itself a fork.
+- The org variable `RUNSON_ENABLED` is the kill switch. Set it to anything but `true`, and every routed job falls back to GitHub.
+- Keep these jobs on GitHub: a job that runs on `pull_request_target`, `workflow_run`, `issue_comment`, `issues`, or another event that outsiders can trigger; bot, board, and governance jobs; and release and publish jobs that hold OIDC or deploy credentials.
+
 ## Python repos
 
 `templates/repo/.pre-commit-config.yaml` lists the lint and quality hooks. CI runs its commit and push stages, so local hooks are optional.
@@ -56,7 +82,7 @@ Set a timeout on every job. Lint and audit jobs get 15 minutes. Test matrices ge
 - Test invariants with Hypothesis property tests, not only fixed examples.
 - Keep Ubuntu in the test matrix for pull requests. Codecov and diff-cover run only there.
 - `reusable-python-ci.yml` sets `UV_PYTHON` in each test cell, so the cell runs its matrix Python even when `.python-version` pins another. A step fails the cell when the interpreter differs.
-- A pull request runs Ubuntu at every version in `python-versions`, plus one Windows cell at 3.13. A push to `main` adds one macOS cell. A schedule or a manual dispatch runs every OS at every version. The `runner-linux` input names the runner for every Linux job.
+- A pull request runs Ubuntu at every version in `python-versions`, plus one Windows cell at 3.13. A push to `main` adds one macOS cell. A schedule or a manual dispatch runs every OS at every version. The `runner-linux` input names the runner for every Linux job, and `runner-windows` names it for every Windows cell.
 
 ## Dependency updates
 
