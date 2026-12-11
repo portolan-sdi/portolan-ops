@@ -22,7 +22,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "sync" / "manifest.yml"
 REPO_RE = re.compile(r"^[\w.-]+/[\w.-]+$")
-MODES = {"copy", "block", "merge-json"}
+MODES = {"copy", "block", "block-end", "merge-json"}
 
 
 def main() -> int:
@@ -47,7 +47,7 @@ def main() -> int:
         mode = entry.get("mode", "copy")
         if mode not in MODES:
             errors.append(f"{where}: unknown mode {mode!r}")
-        if mode == "block" and src and (ROOT / src).is_file():
+        if mode in ("block", "block-end") and src and (ROOT / src).is_file():
             text = (ROOT / src).read_text(encoding="utf-8")
             if "ops-sync:begin" not in text or "ops-sync:end" not in text:
                 errors.append(f"{where}: block src lacks ops-sync markers")

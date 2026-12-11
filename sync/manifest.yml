@@ -8,6 +8,8 @@
 #   "<!-- ops-sync:begin ... -->" and "<!-- ops-sync:end -->" in the dest
 #   file, creating the file from the block alone when it doesn't exist.
 #   Content outside the markers is never touched.
+# mode "block-end" works like "block" but appends the block to a dest
+#   that has no markers yet, instead of prepending it.
 #
 # scripts/sync.py consumes this file; scripts/check_manifest.py validates it.
 # Adding a repo to the fan-out is one edit here.
@@ -631,6 +633,40 @@ sync:
         dest: docs/assets/images/portolan-logo-horizontal-light.svg
       - repo: portolan-sdi/portolan-registry
         dest: site/portolan-logo-horizontal-light.svg
+
+  # RunsOn's free license requires a public link to runs-on.com. The
+  # template is left out: catalogs made from it copy its README.
+  - src: copy/runs-on-badge.md
+    mode: block-end
+    targets:
+      - repo: portolan-sdi/.github
+        dest: README.md
+      - repo: portolan-sdi/portolan-spec
+        dest: README.md
+      - repo: portolan-sdi/portolan-cli
+        dest: README.md
+      - repo: portolan-sdi/rashid
+        dest: README.md
+      - repo: portolan-sdi/portolan-registry
+        dest: README.md
+      - repo: portolan-sdi/portolan-browser
+        dest: README.md
+      - repo: portolan-sdi/portolan-skills
+        dest: README.md
+      - repo: portolan-sdi/portolan-sdi.org
+        dest: README.md
+      - repo: portolan-sdi/stac-partition-extension
+        dest: README.md
+      - repo: portolan-sdi/stac-iceberg-extension
+        dest: README.md
+      - repo: portolan-sdi/stac-osi-extension
+        dest: README.md
+      - repo: portolan-sdi/portolan-data
+        dest: README.md
+      - repo: portolan-sdi/portolan-registry-qgis
+        dest: README.md
+      - repo: portolan-sdi/portolan-spec-site
+        dest: README.md
 
   # --- CI callers roll out per family as each repo migrates
   # (docs/maintaining-ci.md, "Adding a repo to a family"). Uncomment per repo when

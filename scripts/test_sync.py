@@ -591,6 +591,14 @@ class ApplyFileTest(unittest.TestCase):
         result = self._apply(f"x\n{BLOCK}\n", "block", dest_text="# Existing readme\n")
         self.assertEqual(result, f"{BLOCK}\n\n# Existing readme\n")
 
+    def test_block_end_appends_when_dest_has_no_markers(self):
+        result = self._apply(f"x\n{BLOCK}\n", "block-end", dest_text="# Readme\n\n")
+        self.assertEqual(result, f"# Readme\n\n{BLOCK}\n")
+
+    def test_block_end_resync_changes_nothing(self):
+        first = self._apply(f"x\n{BLOCK}\n", "block-end", dest_text="# Readme\n")
+        self.assertEqual(self._apply(f"x\n{BLOCK}\n", "block-end"), first)
+
     def test_delete_removes_a_retired_file(self):
         dest = self.repo / ".github" / "dependabot.yml"
         dest.parent.mkdir()

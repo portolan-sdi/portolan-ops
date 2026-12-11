@@ -359,14 +359,17 @@ def apply_file(item: dict, repo_dir: Path) -> None:
             json.dumps(merged, indent=2, sort_keys=False) + "\n", encoding="utf-8"
         )
         return
-    # mode "block": replace the delimited region, keep the rest.
-    # A missing dest gets the block only, so first sync and re-sync
-    # produce the same managed region either way.
+    # mode "block" or "block-end": replace the delimited region, keep the
+    # rest. A dest without markers gets the block at the top ("block") or
+    # the bottom ("block-end"). A missing dest gets the block only, so
+    # first sync and re-sync produce the same managed region either way.
     block = extract_block(src_path.read_text(encoding="utf-8"))
     if dest_path.exists():
         dest_text = dest_path.read_text(encoding="utf-8")
         if BLOCK_RE.search(dest_text):
             new_text = BLOCK_RE.sub(lambda _: block, dest_text, count=1)
+        elif item["mode"] == "block-end":
+            new_text = dest_text.rstrip("\n") + "\n\n" + block + "\n"
         else:
             new_text = block + "\n\n" + dest_text
     else:
