@@ -56,14 +56,14 @@ runs-on: >-
     && (!github.event.pull_request
         || github.event.pull_request.head.repo.full_name
            == github.repository)
-    && format('runs-on={0}/runner=2cpu-linux-x64', github.run_id)
+    && format('runs-on={0}/runner=4cpu-linux-x64', github.run_id)
     || 'ubuntu-latest'
   }}
 ```
 
 - Route a job when its median run takes about 2 minutes or more. RunsOn boots a VM for each job. That boot makes a shorter job slower.
-- Use `runner=16cpu-linux-x64` for the pytest suites of portolan-cli, portolan-registry, and rashid, and `runner=2cpu-linux-x64` for every other Linux job.
-- On Windows, replace the runner with `image=windows25-full-x64/family=m8i` and the fallback with `windows-latest`. Add `/cpu=16` for those three test suites. A Windows VM takes 1 to 3 minutes to boot. macOS stays on GitHub.
+- Use `runner=16cpu-linux-x64` for the pytest suites of portolan-cli, portolan-registry, and rashid, and `runner=4cpu-linux-x64` for every other Linux job. GitHub's runner for public repos has 4 CPUs, and a smaller size runs slower.
+- On Windows, replace the runner with `image=windows25-full-x64/family=m8i/cpu=4` and the fallback with `windows-latest`. Use `cpu=16` for those three test suites. A Windows VM takes 1 to 3 minutes to boot. macOS stays on GitHub.
 - In a matrix, route only the Linux and Windows cells and fall back to `matrix.os`.
 - `reusable-python-ci.yml` takes the routed label through `runner-linux` and `runner-windows`.
 - Set `enable-cache: true` on `astral-sh/setup-uv`. Its default turns the cache off on self-hosted runners.

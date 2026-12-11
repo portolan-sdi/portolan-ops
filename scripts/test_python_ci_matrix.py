@@ -118,7 +118,7 @@ class CallerTest(unittest.TestCase):
         self.assertIn(("windows", "3.13", "windows-latest"), cells)
 
     def test_windows_runner_label(self) -> None:
-        label = "runs-on=1/image=windows25-full-x64/family=m8i"
+        label = "runs-on=1/image=windows25-full-x64/family=m8i/cpu=4"
         cells = plan("push", **{"runner-windows": label})
         self.assertIn(("windows", "3.13", label), cells)
         self.assertIn(("macos", "3.13", "macos-latest"), cells)
