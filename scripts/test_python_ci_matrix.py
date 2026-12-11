@@ -56,6 +56,7 @@ def plan(event: str, **overrides: str) -> list[tuple[str, str, str]]:
             "NON_LINUX_PYTHON": defaults["non-linux-python"]
             or defaults["coverage-python"],
             "RUNNER_LINUX": defaults["runner-linux"],
+            "RUNNER_WINDOWS": defaults["runner-windows"],
         }
         subprocess.run(
             ["bash", "-eo", "pipefail", "-c", plan_step()],
@@ -115,6 +116,26 @@ class CallerTest(unittest.TestCase):
         linux = [c[2] for c in cells if c[0] == "ubuntu"]
         self.assertEqual(set(linux), {"runs-on=1/family=m7"})
         self.assertIn(("windows", "3.13", "windows-latest"), cells)
+
+    def test_windows_runner_label(self) -> None:
+        label = "runs-on=1/image=windows25-full-x64/family=m8i/cpu=4"
+        cells = plan("push", **{"runner-windows": label})
+        self.assertIn(("windows", "3.13", label), cells)
+        self.assertIn(("macos", "3.13", "macos-latest"), cells)
+        self.assertIn(("ubuntu", "3.13", "ubuntu-latest"), cells)
+
+    def test_runs_on_labels_for_every_cell(self) -> None:
+        # The labels a caller passes to route its jobs to RunsOn
+        # (norms/ci.md, "Runners").
+        linux = "runs-on=123/runner=16cpu-linux-x64"
+        windows = "runs-on=123/image=windows25-full-x64/family=m8i/cpu=16"
+        cells = plan("schedule", **{"runner-linux": linux, "runner-windows": windows})
+        runners: dict[str, set[str]] = {}
+        for os_name, _, runner in cells:
+            runners.setdefault(os_name, set()).add(runner)
+        self.assertEqual(runners["ubuntu"], {linux})
+        self.assertEqual(runners["windows"], {windows})
+        self.assertEqual(runners["macos"], {"macos-latest"})
 
     def test_os_limits_pull_requests(self) -> None:
         # portolan-registry runs ubuntu alone and keeps the default
