@@ -91,7 +91,7 @@ Public forms in portolan-registry, portolan-registry-qgis, and portolan-data lea
 
 ### Issue forms
 
-GitHub applies an issue form only in the web UI. `gh issue create --body` and the REST API skip it. Before filing, the synced writing hook compares the body with the form. It denies a `gh issue create` whose body lacks a required section of the form its labels select. It also denies a body it cannot read, and an issue filed through `gh api`. The hook lists the headings the body needs. The hook runs in Claude Code only, so a person or another agent runs the same check by hand (see [prose.md](prose.md#what-enforces-what)).
+GitHub applies an issue form only in the web UI. `gh issue create --body` and the REST API skip it.
 
 Write each section under the form field's label as a heading, such as `### Priority`. Pass the form's type label with `--label`.
 

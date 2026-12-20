@@ -6,7 +6,7 @@ Here's what you can do with this repo:
 
 ## Change a shared file everywhere
 
-To change shared files like our copy, branding, or contributor policy, open a PR against main with your updates. Once merged to `main`, the changes will automatically propagate to all downstream repos (defined in `sync/manifest.yml`) via a pull request. For most repos, those PRs are set to auto-merge.
+To change shared files like branding or contributor policy, open a PR against main with your updates. Once merged to `main`, the changes will automatically propagate to all downstream repos (defined in `sync/manifest.yml`) via a pull request. Each of those PRs merges itself when the repo's required checks pass.
 
 To preview a change's reach before merging:
 
@@ -23,12 +23,11 @@ python3 brand/emit_css.py --write       # after editing brand/brand.json
 
 ## Change shared CI
 
-Each repo contains a small workflow file that points at the shared one here, pinned at the `v1` tag. GitHub fetches it from this repo on every run. To change shared CI:
+Each repo contains a small workflow file that calls a local copy of the shared one here. Sync delivers that copy, at the same path as in this repo. To change shared CI:
 1. Edit the workflow in [`.github/workflows/`](.github/workflows/)
-2. Confirm `ci-selftest.yml` passes on the pull request
-3. Merge
+2. Merge
 
-The merge releases itself: `release.yml` tags the commit and moves `v1`, and downstream repos pick up the change on their next CI run. A breaking change needs a person. See [docs/maintaining-ci.md](docs/maintaining-ci.md#releasing-a-ci-change).
+Sync then opens a pull request in each repo that uses the workflow. That pull request runs the new workflow in the repo's own CI, and it merges itself when the repo's required checks pass. See [docs/maintaining-ci.md](docs/maintaining-ci.md#shipping-a-ci-change).
 
 ## Create a new repo
 
@@ -42,17 +41,15 @@ To make an existing repo inherit from ops sync, add its entries to [`sync/manife
 
 | Directory | What it governs | Who/what it's for |
 |---|---|---|
-| [norms/prose.md](norms/prose.md) | How Portolan sounds, and the Vale rules that enforce it | Anyone (human or agent, but especially agent) writing anything for the org |
+| [norms/prose.md](norms/prose.md) | How Portolan sounds | Anyone (human or agent, but especially agent) writing anything for the org |
 | [AGENTS.md](AGENTS.md) | Agent norms | Auto-synced to all repos |
-| [copy/](copy/) | How Portolan is described, canonical URLs, org profile | Website, announcements, docs |
 | [brand/](brand/) | Colors, fonts, logos, and the CSS generator | The website |
 | [policies/](policies/) | Code of conduct, contributing, AI policy, security | The org `.github` repo, and through it every repo |
 | [norms/](norms/) | How repos, docs, and CI are expected to look | Maintainers and agents |
 | [ci/](ci/) | Small workflows that call the shared ones, grouped by repo type | Repos, by CI family |
 | [templates/](templates/) | Issue and PR templates, new-repo skeleton files | New and existing repos |
-| [sync/](sync/) | `manifest.yml`, which maps files to repos, and `protection.yml`, which records the checks each branch requires | The sync and audit workflows |
+| [sync/](sync/) | `manifest.yml`, which maps files to repos, `protection.yml`, which records the checks each branch requires, and `files/`, which holds the org profile | The sync and audit workflows |
 | [.github/](.github/) | Reusable CI workflows, the sync job, scheduled jobs | Every repo's CI |
-| [.claude/hooks/](.claude/hooks/) | `writing_check.py`, which checks issue and PR bodies before they are filed | Auto-synced to all repos |
 | [.claude/skills/](.claude/skills/) | `setup-repo` | Whoever creates a new repo |
 
 ## Maintaining this repo

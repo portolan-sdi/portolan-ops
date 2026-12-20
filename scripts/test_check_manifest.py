@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the retired section of scripts/check_manifest.py.
+"""Tests for scripts/check_manifest.py.
 
 Run directly (check.yml does):
 
@@ -71,6 +71,20 @@ class RetiredTest(unittest.TestCase):
         code, err = run_check({"sync": SYNC, "retired": retired})
         self.assertEqual(code, 1)
         self.assertIn("bad repo", err)
+
+
+class SyncEntryTest(unittest.TestCase):
+    def test_a_missing_src_fails(self):
+        sync = [{"src": "no-such-file", "targets": [{"repo": "org/a", "dest": "x"}]}]
+        code, err = run_check({"sync": sync})
+        self.assertEqual(code, 1)
+        self.assertIn("src missing on disk", err)
+
+    def test_merge_json_is_not_a_mode(self):
+        sync = [{**SYNC[0], "mode": "merge-json"}]
+        code, err = run_check({"sync": sync})
+        self.assertEqual(code, 1)
+        self.assertIn("unknown mode 'merge-json'", err)
 
 
 if __name__ == "__main__":

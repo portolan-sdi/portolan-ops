@@ -29,7 +29,7 @@ Opening tickets has become incredibly cheap thanks to agents. Implementing those
 
 ### Conventions
 
-Pretty much all of our code is Apache 2.0, with a couple of exceptions (see [norms/repos.md](https://github.com/portolan-sdi/portolan-ops/blob/main/norms/repos.md)). Commits must follow [Conventional Commits](https://www.conventionalcommits.org/). Writing must follow the [Portolan prose rules](https://github.com/portolan-sdi/portolan-ops/blob/main/norms/prose.md), which are enforced in CI by Vale and `prose-lint` hooks.
+Pretty much all of our code is Apache 2.0, with a couple of exceptions (see [norms/repos.md](https://github.com/portolan-sdi/portolan-ops/blob/main/norms/repos.md)). Commits must follow [Conventional Commits](https://www.conventionalcommits.org/). Writing must follow the [Portolan prose rules](https://github.com/portolan-sdi/portolan-ops/blob/main/norms/prose.md).
 
 ### Agents and code quality
 

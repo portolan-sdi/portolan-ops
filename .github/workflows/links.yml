@@ -1,6 +1,6 @@
 # Ops' own link check. It runs the reusable workflow from this commit, so a
 # pull request that changes the rules or scripts/lychee.sh tests itself.
-# Other repos run ci/links.yml, which pins v1.
+# Other repos run ci/links.yml against a synced copy of the same workflow.
 name: Links
 
 # A pull request runs the strict offline check. A push to main runs

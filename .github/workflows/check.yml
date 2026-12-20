@@ -88,56 +88,12 @@ jobs:
       - name: Test the automation reconciler
         run: uv run --no-project python scripts/test_reconcile_repo_automation.py
 
-      - name: Test the release tag guard
-        run: uv run --no-project python scripts/test_check_release_tag.py
-
-      - name: Test the release version computation
-        # release.yml tags from what this prints, and v1 moves with it.
-        run: uv run --no-project python scripts/test_next_release.py
-
-      - name: Test the writing hook
-        # This one blocks an author mid-flight, so its corpus test matters
-        # more than its unit tests. Good writing must never fail it. PyYAML
-        # is the reference its stdlib issue form parser is compared with.
-        run: >-
-          uv run --no-project --with "pyyaml==$PYYAML_VERSION"
-          python scripts/test_writing_check.py
-
-      - name: Test the website copy adapter
-        run: uv run --no-project python scripts/test_vale_messages.py
-
-      - name: Test the vale sync retry
-        run: uv run --no-project python scripts/test_vale_sync.py
-
       - name: Test the lychee wrapper
-        # CI and the pre-commit hook in every repo run this script. It
-        # also decides which binary runs, so the checksum test matters.
+        # CI in every repo runs this script. It also decides which
+        # binary runs, so the checksum test matters.
         run: >-
           uv run --no-project --with "pyyaml==$PYYAML_VERSION"
           python scripts/test_lychee.py
-
-      - name: Test the Vale baseline comparator
-        run: uv run --no-project python scripts/test_compare_vale.py
-
-      - name: Test the Vale rules
-        # The same script reusable-vale.yml runs downstream. It installs
-        # the pinned Vale and fetches the packages. The Vale hook above
-        # already gated every error, so this step runs the rule tests only.
-        run: scripts/prose_check.sh --test-rules --no-lint
-
-      - name: Check the hook formats the same at any line length
-        # The hook is synced into repos that set their own ruff line-length.
-        # portolan-cli uses 100 and this repo uses 88, so an expression that
-        # collapses between the two makes one repo's formatter undo the
-        # other's. Keep every expression short enough that all agree.
-        run: |
-          ver=$(grep -A2 'ruff-pre-commit' .pre-commit-config.yaml \
-                | grep -oP 'rev:\s*v\K[0-9.]+' | head -1)
-          echo "ruff $ver"
-          for len in 88 100 120; do
-            uvx ruff@"$ver" format --line-length "$len" \
-              --check .claude/hooks/writing_check.py
-          done
 
       - name: Test the pre-commit template
         # The hook set every Python repo inherits. Nothing else runs it,
@@ -155,21 +111,6 @@ jobs:
         # failure too, so a red hook step cannot hide a stale block.
         if: ${{ !cancelled() }}
         run: uv run --no-project python scripts/build_agents_block.py --check
-
-      - name: Fixture scripts match the templates they instance
-        # ci-selftest.yml runs the family workflow against the fixture. A
-        # stale copy here would prove the wrong file works.
-        run: |
-          for f in tests/fixture-package/scripts/*.py; do
-            template="templates/repo/scripts/$(basename "$f")"
-            if ! diff -q "$template" "$f" > /dev/null; then
-              echo "::error file=$f::Differs from $template. Copy the" \
-                   "template over it."
-              diff -u "$template" "$f" || true
-              exit 1
-            fi
-          done
-          echo "Fixture scripts match their templates."
 
       - name: Validate brand kit
         # Skips while brand.json is a stub; fails on real drift once

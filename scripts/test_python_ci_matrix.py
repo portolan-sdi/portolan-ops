@@ -164,21 +164,6 @@ class CallerTest(unittest.TestCase):
         self.assertIn(("macos", "3.11", "macos-latest"), cells)
         self.assertNotIn(("macos", "3.13", "macos-latest"), cells)
 
-    def test_selftest_inputs(self) -> None:
-        # ci-selftest.yml keeps a Windows cell on pull requests. It guards
-        # the shell regression (portolan-ops#132).
-        cells = plan(
-            "pull_request",
-            **{
-                "python-versions": '["3.13"]',
-                "os": '["ubuntu", "windows"]',
-                "os-pull-request": '["ubuntu", "windows"]',
-            },
-        )
-        self.assertEqual(
-            [c[:2] for c in cells], [("ubuntu", "3.13"), ("windows", "3.13")]
-        )
-
     def test_empty_matrix_fails(self) -> None:
         with self.assertRaises(subprocess.CalledProcessError):
             plan("pull_request", os='["macos"]', **{"os-pull-request": '["ubuntu"]'})

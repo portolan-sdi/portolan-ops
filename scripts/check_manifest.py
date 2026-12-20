@@ -4,9 +4,8 @@
 Checks that the manifest parses, every src path exists in this repo, every
 target has a well-formed owner/name repo and a non-empty dest, modes are
 known, block-mode sources carry the ops-sync markers, no two entries
-write the same (repo, dest) pair, every auto_merge repo and
-extra_branches repo is one the sync writes to, and no retired path is one
-the sync still writes.
+write the same (repo, dest) pair, every extra_branches repo is one the
+sync writes to, and no retired path is one the sync still writes.
 
     python3 scripts/check_manifest.py
 """
@@ -22,7 +21,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "sync" / "manifest.yml"
 REPO_RE = re.compile(r"^[\w.-]+/[\w.-]+$")
-MODES = {"copy", "block", "block-end", "merge-json"}
+MODES = {"copy", "block", "block-end"}
 
 
 def main() -> int:
@@ -68,20 +67,7 @@ def main() -> int:
                 errors.append(f"{twhere}: duplicate write to {repo}:{dest}")
             seen.add(key)
 
-    # auto_merge names repos whose sync PR merges itself once their checks
-    # pass. A name the fan-out never writes to would arm nothing, so it is
-    # a typo rather than a preference.
     targets = {repo for repo, _ in seen}
-    auto_merge = (data or {}).get("auto_merge", [])
-    if not isinstance(auto_merge, list):
-        errors.append("auto_merge: expected a list of owner/name repos")
-        auto_merge = []
-    for i, repo in enumerate(auto_merge):
-        where = f"auto_merge[{i}]"
-        if not isinstance(repo, str) or not REPO_RE.match(repo):
-            errors.append(f"{where}: bad repo {repo!r}")
-        elif repo not in targets:
-            errors.append(f"{where}: {repo} is not a sync target")
 
     # extra_branches names branches the drift report reads besides each
     # repo's default branch. A repo the fan-out never writes to would be
@@ -135,7 +121,6 @@ def main() -> int:
     print(
         f"manifest ok: {len(entries)} entries, {len(seen)} writes, "
         f"{deletes} retired, "
-        f"{len(auto_merge)} auto-merge repos, "
         f"{branch_count} extra branches"
     )
     return 0

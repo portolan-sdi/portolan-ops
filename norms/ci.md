@@ -1,8 +1,8 @@
 # CI norms
 
-Reusable workflows in portolan-ops hold the shared CI logic. Repos call them by the `v1` tag. These are the rules for any CI change in any repo. The workflows and scripts are the record of what CI does, so read them for the details.
+Reusable workflows in portolan-ops hold the shared CI logic. Sync copies each one into the repos that use it, at the same path, and repos call the local copy. These are the rules for any CI change in any repo. The workflows and scripts are the record of what CI does, so read them for the details.
 
-Maintainers who release CI, add repos, or change branch protection follow [maintaining-ci.md](../docs/maintaining-ci.md).
+Maintainers who ship CI changes, add repos, or change branch protection follow [maintaining-ci.md](../docs/maintaining-ci.md).
 
 ## Workflow families
 
@@ -10,7 +10,6 @@ Maintainers who release CI, add repos, or change branch protection follow [maint
 |---|---|---|
 | Python packages | `reusable-python-ci.yml` | rashid, portolan-cli |
 | STAC extensions | `reusable-stac-ext.yml` | stac-partition-extension, stac-iceberg-extension |
-| Web apps | `reusable-web-ci.yml` | portolan-sdi.org, portolan-browser |
 
 Release, deployment, and end-to-end workflows stay in each repo beside the shared caller.
 
@@ -22,7 +21,7 @@ Pin actions to a full commit SHA with a version comment:
 uses: actions/checkout@9c091bb2... # v7.0.0
 ```
 
-The portolan-ops reusable workflows are the one exception. Callers pin them at `@v1`, never at an exact version such as `@v1.15.0`, and `templates/repo/zizmor.yml` allows it. Each merge to `main` moves `v1`. A caller pinned at an exact version keeps the old rules.
+The portolan-ops reusable workflows are the one exception. Callers use the local copy, as in `uses: ./.github/workflows/reusable-python-ci.yml`. Never edit that copy in the repo. A change to it lands in portolan-ops and arrives as a sync pull request, and Renovate leaves it alone.
 
 Pin other tools to exact versions. This covers hook `rev` values and tools installed through uvx or pip, such as `--with pyyaml==X.Y.Z`.
 
@@ -90,7 +89,6 @@ Renovate updates dependencies. `renovate.yml` runs it every hour as the portolan
 
 - Every update merges when the required checks pass, majors included. The checks are the gate.
 - Non-major updates usually open as one grouped pull request early on Monday (UTC). Major updates usually open on their own.
-- Vale and its style packages use the `vale` group so prose failures do not block other updates.
 - A release must be 7 days old before Renovate proposes it.
 - Security fixes skip the schedule and the 7-day delay.
 - A weekly lock-file refresh, early on Monday (UTC), moves transitive dependencies. It clears a `pip-audit` failure that comes from a transitive pin. To clear one sooner, tick the refresh under "Awaiting Schedule" on the Dependency Dashboard.
@@ -98,38 +96,9 @@ Renovate updates dependencies. `renovate.yml` runs it every hour as the portolan
 
 A repo that needs an exception adds a `renovate.json5` with only the exception, and a comment that gives the reason. To review one package by hand before it merges, set `automerge: false` in a `packageRules` entry for it.
 
-## Writing hook
-
-`.claude/hooks/writing_check.py` checks the body before `gh issue create` and `gh pr create`. To override a wrong finding, put this comment on the line before it:
-
-```html
-<!-- ste-ok: RULE_ID reason -->
-```
-
-The reason is required. The hook reads `--body`, `--body-file path`, and `--body-file=path`. The hook reads no body from a heredoc, `$(...)`, or a shell variable. It resolves a relative path against its own directory, so a `cd` earlier in the command does not apply. A pass means the body has none of the patterns the hook matches. It says nothing about tone or padding.
-
-The hook is a Claude Code hook. Codex and people run the same check by hand. To publish a pull request body:
-
-1. Write the body to a file at an absolute path, in its own command.
-2. Check it:
-
-   ```bash
-   python3 .claude/hooks/writing_check.py --kind pr --stdin \
-     < /absolute/path/body.md
-   ```
-
-3. Fix every finding, then create the pull request:
-
-   ```bash
-   gh pr create --title "fix: ..." \
-     --body-file /absolute/path/body.md
-   ```
-
-Use `--kind issue` for an issue body. The `--stdin` check covers the writing rules only. The issue form check runs when the hook sees `gh issue create`.
-
 ## Prose and links
 
-Vale and proselint check Markdown. See [prose.md](prose.md).
+For prose, see [prose.md](prose.md).
 
 The synced `links.yml` checks external URLs weekly and on a manual dispatch. It keeps one "Broken external links" issue current. portolan-ops also checks relative links and anchors on its own pull requests. To check a repo locally, run this from a repo with portolan-ops checked out beside it:
 
@@ -148,6 +117,5 @@ A site with a build step adds a `site-links` job that passes the built site to `
 | Which files sync to which repos | `sync/manifest.yml`, `scripts/sync.py` |
 | Sync auto-merge and retired files | `sync/manifest.yml`, `scripts/sync.py` |
 | Workflow and setting repair, daily | `automation-reconcile.yml` |
-| Nightly security audit | `reusable-security-audit.yml` |
 | Dependency and tool version updates | `renovate.yml`, `renovate/default.json5`, `renovate/global.json5` |
 | Synced `AGENTS.md` block | `scripts/build_agents_block.py` |

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Run the pinned lychee link checker with the org rules.
 #
-# CI (reusable-links.yml) and the `lychee` pre-commit hook both call this
-# script, so a commit and a pull request apply the same rules. Arguments pass
-# through to lychee. The script adds:
+# CI (reusable-links.yml) and ops' own `lychee` pre-commit hook both call
+# this script, so a commit and a pull request apply the same rules. Arguments
+# pass through to lychee. The script adds:
 #
 #   - the org rules in lychee/org.toml in the portolan-ops checkout
 #   - the repo's own lychee.toml, when the working directory has one

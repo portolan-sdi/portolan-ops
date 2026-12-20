@@ -3,13 +3,6 @@
 # pre-push gates, since this repo is scripts and prose, not a package.
 # Run with prek: `uvx prek run --all-files`.
 
-# The fixture package is its own prek workspace with its own config, and
-# prek runs it separately. Linting it from here too made ruff flip one
-# import back and forth forever: this config has no ruff settings, so
-# fixture_pkg reads as third-party, while the fixture's own config knows
-# it is first-party and wants the blank line between the groups.
-exclude: ^tests/fixture-package/
-
 repos:
   - repo: https://github.com/commitizen-tools/commitizen
     rev: v4.19.4
@@ -83,21 +76,8 @@ repos:
         args: [--strict]
         files: ^renovate/global\.json5$
 
-  # Prose rules. The styles live in styles/ and the reasons in norms/prose.md.
-  # `sync` fetches the pinned third-party packages; it takes no filenames.
-  - repo: https://github.com/vale-cli/vale
-    rev: v3.28.1
-    hooks:
-      - id: vale
-        name: vale sync
-        args: [sync]
-        pass_filenames: false
-      - id: vale
-        args: [--output=line, --minAlertLevel=error]
-
-  # Relative links and anchors. Other repos install the same hook from
-  # .pre-commit-hooks.yaml at a release tag. This copy runs the script in
-  # the working tree, so a change to it is tested before it ships.
+  # Relative links and anchors. CI in each repo runs the same script
+  # through reusable-links.yml. This hook runs it locally first.
   - repo: local
     hooks:
       - id: lychee
@@ -107,17 +87,3 @@ repos:
         args: [--offline, --mode, plain]
         types_or: [markdown, html]
         require_serial: true
-
-  # General English checks that do not overlap the Portolan Vale styles.
-  - repo: https://github.com/amperser/proselint
-    rev: v0.16.0
-    hooks:
-      - id: proselint
-        args: [check, --config, proselint.json]
-        types: [markdown]
-        exclude: |
-          (?x)^(
-            \.claude/
-            |policies/(AI_POLICY|CODE_OF_CONDUCT)\.md$
-            |brand/slidev-addon-portolan/example/slides\.md$
-          )

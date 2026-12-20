@@ -30,7 +30,6 @@ TRIPLES = (
     "x86_64-apple-darwin",
     "aarch64-apple-darwin",
 )
-HOOKS = ROOT / ".pre-commit-hooks.yaml"
 OPS_CONFIG = ROOT / ".pre-commit-config.yaml"
 
 # Writes one argument per line, then exits with STUB_EXIT.
@@ -215,10 +214,9 @@ class SumsTest(unittest.TestCase):
 
 
 class HookTest(unittest.TestCase):
-    """Ops runs a local copy of the hook it ships. They must not drift."""
+    """Ops' own pre-commit hook runs the script in the working tree."""
 
-    def test_the_local_copy_matches_the_shipped_hook(self) -> None:
-        shipped = {hook["id"]: hook for hook in yaml.safe_load(HOOKS.read_text())}
+    def test_the_hook_never_touches_the_network(self) -> None:
         ops = yaml.safe_load(OPS_CONFIG.read_text())
         local = {
             hook["id"]: hook
@@ -226,13 +224,8 @@ class HookTest(unittest.TestCase):
             if repo["repo"] == "local"
             for hook in repo["hooks"]
         }
-        keys = ("entry", "language", "args", "types_or", "require_serial")
-        for key in keys:
-            self.assertEqual(local["lychee"].get(key), shipped["lychee"].get(key), key)
-
-    def test_the_hook_never_touches_the_network(self) -> None:
-        shipped = {hook["id"]: hook for hook in yaml.safe_load(HOOKS.read_text())}
-        self.assertIn("--offline", shipped["lychee"]["args"])
+        self.assertEqual(local["lychee"]["entry"], "scripts/lychee.sh")
+        self.assertIn("--offline", local["lychee"]["args"])
 
 
 if __name__ == "__main__":

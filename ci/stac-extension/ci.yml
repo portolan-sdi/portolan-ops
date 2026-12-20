@@ -16,7 +16,9 @@ concurrency:
 
 jobs:
   ci:
-    # Moving major tag; v2 arrives as a Renovate PR.
-    uses: portolan-sdi/portolan-ops/.github/workflows/reusable-stac-ext.yml@v1
+    # Sync delivers this workflow file from portolan-ops. A change to it
+    # arrives here as a sync PR.
+    # actionlint v1.7.12 rejects the $/ form that zizmor suggests.
+    uses: ./.github/workflows/reusable-stac-ext.yml # zizmor: ignore[self-repository]
     # with:
     #   run-remark: false   # for repos without a remark config
