@@ -79,6 +79,8 @@ sync:
         dest: .github/pull_request_template.md
       - repo: portolan-sdi/portolan-registry-qgis
         dest: .github/pull_request_template.md
+      - repo: portolan-sdi/tiles.portolan-sdi.org
+        dest: .github/pull_request_template.md
 
   # portolan-cli, rashid, and portolan-registry carry their own forms, which
   # shadow the org defaults the same way the PR template did and had drifted
@@ -102,6 +104,8 @@ sync:
         dest: .github/ISSUE_TEMPLATE/bug_report.yml
       - repo: portolan-sdi/portolan-registry-qgis
         dest: .github/ISSUE_TEMPLATE/bug_report.yml
+      - repo: portolan-sdi/tiles.portolan-sdi.org
+        dest: .github/ISSUE_TEMPLATE/bug_report.yml
 
   - src: templates/ISSUE_TEMPLATE/feature_request.yml
     targets:
@@ -117,6 +121,8 @@ sync:
         dest: .github/ISSUE_TEMPLATE/feature_request.yml
       - repo: portolan-sdi/portolan-registry-qgis
         dest: .github/ISSUE_TEMPLATE/feature_request.yml
+      - repo: portolan-sdi/tiles.portolan-sdi.org
+        dest: .github/ISSUE_TEMPLATE/feature_request.yml
 
   - src: templates/ISSUE_TEMPLATE/task.yml
     targets:
@@ -131,6 +137,8 @@ sync:
       - repo: portolan-sdi/portolan-data
         dest: .github/ISSUE_TEMPLATE/task.yml
       - repo: portolan-sdi/portolan-registry-qgis
+        dest: .github/ISSUE_TEMPLATE/task.yml
+      - repo: portolan-sdi/tiles.portolan-sdi.org
         dest: .github/ISSUE_TEMPLATE/task.yml
 
   # portolan-cli is deliberately absent. It already carries a docs form that
@@ -148,6 +156,8 @@ sync:
         dest: .github/ISSUE_TEMPLATE/docs_issue.yml
       - repo: portolan-sdi/portolan-registry-qgis
         dest: .github/ISSUE_TEMPLATE/docs_issue.yml
+      - repo: portolan-sdi/tiles.portolan-sdi.org
+        dest: .github/ISSUE_TEMPLATE/docs_issue.yml
 
   - src: templates/ISSUE_TEMPLATE/config.yml
     targets:
@@ -162,6 +172,8 @@ sync:
       - repo: portolan-sdi/portolan-data
         dest: .github/ISSUE_TEMPLATE/config.yml
       - repo: portolan-sdi/portolan-registry-qgis
+        dest: .github/ISSUE_TEMPLATE/config.yml
+      - repo: portolan-sdi/tiles.portolan-sdi.org
         dest: .github/ISSUE_TEMPLATE/config.yml
 
   # Plain-language forms for people who use a tool, not people who build
@@ -190,6 +202,8 @@ sync:
       - repo: portolan-sdi/portolan-data
         dest: LICENSE
       - repo: portolan-sdi/portolan-registry-qgis
+        dest: LICENSE
+      - repo: portolan-sdi/tiles.portolan-sdi.org
         dest: LICENSE
 
   # --- Agent norms -> active repos.
@@ -232,6 +246,8 @@ sync:
         dest: AGENTS.md
       - repo: portolan-sdi/portolan-spec-site
         dest: AGENTS.md
+      - repo: portolan-sdi/tiles.portolan-sdi.org
+        dest: AGENTS.md
 
   # --- CLAUDE.md bridge -> the same repos.
   # Claude Code reads CLAUDE.md and never AGENTS.md, so without this
@@ -271,6 +287,8 @@ sync:
         dest: CLAUDE.md
       - repo: portolan-sdi/portolan-spec-site
         dest: CLAUDE.md
+      - repo: portolan-sdi/tiles.portolan-sdi.org
+        dest: CLAUDE.md
   # --- Link checking -> every repo with a working tree. The rules live in
   # lychee/org.toml and the pinned binary in scripts/lychee.sh, and the
   # reusable workflow fetches both, so a repo takes this caller and the
@@ -309,6 +327,8 @@ sync:
         dest: .github/workflows/links.yml
       - repo: portolan-sdi/portolan-spec-site
         dest: .github/workflows/links.yml
+      - repo: portolan-sdi/tiles.portolan-sdi.org
+        dest: .github/workflows/links.yml
 
   # --- Reusable workflows -> the repos that call them. Callers use these
   # as local workflows, so an ops change reaches each repo as a sync PR
@@ -342,6 +362,8 @@ sync:
       - repo: portolan-sdi/portolan-registry-qgis
         dest: .github/workflows/reusable-links.yml
       - repo: portolan-sdi/portolan-spec-site
+        dest: .github/workflows/reusable-links.yml
+      - repo: portolan-sdi/tiles.portolan-sdi.org
         dest: .github/workflows/reusable-links.yml
 
   - src: .github/workflows/reusable-python-ci.yml
