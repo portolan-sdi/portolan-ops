@@ -29,10 +29,10 @@ concurrency:
 
 jobs:
   ci:
-    # v1 is a moving major tag. Compatible changes reach this repo when
-    # ops moves the tag; a breaking change ships as v2 and arrives as a
-    # Renovate PR here (portolan-ops docs/maintaining-ci.md).
-    uses: portolan-sdi/portolan-ops/.github/workflows/reusable-python-ci.yml@v1
+    # Sync delivers this workflow file from portolan-ops. A change to it
+    # arrives here as a sync PR (portolan-ops docs/maintaining-ci.md).
+    # actionlint v1.7.12 rejects the $/ form that zizmor suggests.
+    uses: ./.github/workflows/reusable-python-ci.yml # zizmor: ignore[self-repository]
     permissions:
       contents: read
       # Codecov OIDC upload in the reusable test job.

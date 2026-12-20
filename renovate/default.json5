@@ -22,8 +22,8 @@
   ],
 
   // config:recommended skips test and example directories. The cli e2e
-  // compose file and the ops fixture package live there, and both had
-  // updates before Renovate, so scan them too.
+  // compose file lives there, and it had updates before Renovate, so scan
+  // it too.
   ignorePaths: ["**/node_modules/**", "**/bower_components/**", "**/vendor/**"],
 
   labels: ["dependencies"],
@@ -79,29 +79,6 @@
       semanticCommitType: "build",
     },
     {
-      // Callers reference the ops reusable workflows by major tag on
-      // purpose. Keep the tag. Renovate still proposes the next major.
-      matchDepTypes: ["workflow"],
-      matchPackageNames: ["portolan-sdi/portolan-ops"],
-      pinDigests: false,
-    },
-    {
-      // Only the annotated VALE_VERSION reads GitHub releases. The pre-commit
-      // manager reads tags, and it must keep the "v" in the rev. Without the
-      // datasource filter, Renovate wrote rev: 3.26.0, which is not a tag.
-      matchPackageNames: ["vale-cli/vale"],
-      matchDatasources: ["github-releases"],
-      extractVersion: "^v(?<version>.+)$",
-    },
-    {
-      // New Vale rules can flag existing prose and block unrelated updates.
-      matchJsonata: [
-        "packageName = 'vale-cli/vale' or (manager = 'custom.regex' and $contains(packageFile, /(^|\\/)\\.vale\\.ini$/))",
-      ],
-      groupName: "vale",
-      groupSlug: "vale",
-    },
-    {
       // The repo also tags lychee-lib and a nightly build.
       matchPackageNames: ["lycheeverse/lychee"],
       extractVersion: "^lychee-v(?<version>.+)$",
@@ -117,6 +94,12 @@
       prBodyNotes: [
         "The org variables `PREK_VERSION` and `PYYAML_VERSION` override this literal when they are set. Update the variable too, or CI keeps the old version.",
       ],
+    },
+    {
+      // Sync delivers these copies from portolan-ops. Ops bumps them.
+      matchFileNames: [".github/workflows/reusable-*.yml"],
+      matchRepositories: ["!portolan-sdi/portolan-ops"],
+      enabled: false,
     },
   ],
 
@@ -137,17 +120,6 @@
       matchStrings: [
         "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)[ \\t]*\\r?\\n[^\\n]*?(?<currentValue>\\d+\\.\\d+\\.\\d+)",
       ],
-    },
-    {
-      // vale sync fetches each style package from a release URL in Packages.
-      customType: "regex",
-      description: "Vale style packages pinned by release URL",
-      managerFilePatterns: ["/(^|/)\\.vale\\.ini$/"],
-      matchStrings: [
-        "https://github\\.com/(?<depName>[^/\\s]+/[^/\\s]+)/releases/download/v(?<currentValue>[^/\\s]+)/",
-      ],
-      datasourceTemplate: "github-releases",
-      extractVersionTemplate: "^v(?<version>.+)$",
     },
   ],
 }

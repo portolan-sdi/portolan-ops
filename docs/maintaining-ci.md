@@ -2,50 +2,21 @@
 
 Procedures for portolan-ops maintainers. The rules for every CI change live in [norms/ci.md](../norms/ci.md).
 
-## Releasing a CI change
+## Shipping a CI change
 
-A merge to `main` releases itself. When `Check` passes on the push, `release.yml` reads the conventional commits since the last `vX.Y.Z` tag. It tags the merge commit and moves `v1` to that tag. A `feat` commit bumps the minor version. Any other commit bumps the patch version.
+Each repo calls a local copy of the shared workflow, at the same path as in this repo. A merge to `main` runs sync, and sync opens a pull request in each repo whose copy changed. That pull request runs the new workflow in the repo's own CI. It merges itself when the repo's required checks pass. A sync pull request that fails stays open, and the repo keeps its old copy until someone fixes it.
 
-Test a change before you merge it, because the merge releases it:
-
-1. Confirm that `ci-selftest.yml` passes on the pull request.
-2. Point one downstream caller at the pull request branch and confirm that its checks pass.
-3. Return that caller to `@v1`.
-
-A breaking commit (`type!:` or a `BREAKING CHANGE:` footer) stops the release, and `v1` stays where it is. Choose one path:
-
-- Release it under `v2` by hand, and move callers to `@v2` when they are ready.
-- If no caller uses what broke, release it as a `v1` minor version:
-
-```bash
-gh workflow run release.yml -f bump=minor
-```
-
-A dispatch with `bump=patch` or `bump=minor` skips the breaking check and releases the current `main`.
-
-To roll back, move `v1` to the previous release tag:
-
-```bash
-git fetch --tags
-git tag -f v1 v1.15.0
-git push -f origin v1
-```
-
-`tag-guard.yml` runs after each release run and every week. It fails while `v1` lags `main` on enforcement files. That happens when a breaking commit stops the release.
-
-After `v1` moves, close and reopen open downstream pull requests. A rerun keeps the workflow version it started with.
+To roll back, revert the change in this repo and merge. Sync opens a new pull request with the old copy.
 
 ## Adding a repo to a family
 
 1. Copy the family caller from `ci/` to `.github/workflows/ci.yml`.
 2. Confirm that the portolan-renovate app can reach the repo, and delete any `.github/dependabot.yml`. Renovate needs no file in the repo.
-3. Add the repo to `sync/manifest.yml` so it receives `zizmor.yml` and the agent files. Without the zizmor policy, linting rejects the caller's version tag.
+3. Add the repo to `sync/manifest.yml` so it receives the shared workflow the caller uses and the agent files.
 4. Fix what the new checks find.
 5. Delete the old workflows after the new caller passes.
 
 Each repo maintains its own copy of the family caller, because repos set different inputs. Sync would overwrite them.
-
-To opt a Python repo into the nightly audit, copy `ci/python-package/security-audit.yml` and give it its own cron minute. Opt in only if someone will triage the issues it opens.
 
 ## Sync
 
@@ -53,7 +24,7 @@ Sync writes default branches only. To report drift on a long-lived release branc
 
 Sync refuses to push when the `ops-sync` branch holds a commit it did not make. Merge or drop that commit, then rerun sync.
 
-To let a repo's required checks merge its sync pull request, add the repo to `auto_merge`. The repo needs required checks on its base branch and `allow_auto_merge` on. Without required checks, auto-merge merges at once.
+Sync turns on auto-merge for every sync pull request. The pull request waits for the repo's required checks, or merges at once when the branch requires none. The repo needs `allow_auto_merge` on.
 
 ## Branch protection
 

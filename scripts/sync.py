@@ -10,9 +10,8 @@ and PR. Nothing is ever pushed to a default branch.
 Paths listed under `retired` are deleted from their repos in the same PR,
 so a file ops stops shipping does not linger downstream.
 
-Repos listed under `auto_merge` in the manifest also get GitHub's
-auto-merge armed on that PR, so their own required checks decide when it
-lands. See auto_merge_decision for what disqualifies a run.
+Every real run arms GitHub auto-merge on the PR, so the repo's own
+required checks decide when it lands.
 
 Usage:
 
@@ -26,7 +25,6 @@ Requires: git, gh (authenticated with repo scope on the org), PyYAML.
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import shutil
 import subprocess
@@ -45,9 +43,6 @@ BRANCH = "ops-sync"
 SOURCE_REPO = "portolan-sdi/portolan-ops"
 BLOCK_RE = re.compile(r"<!-- ops-sync:begin.*?-->.*?<!-- ops-sync:end -->", re.DOTALL)
 
-# The command fragment that marks a hook entry as owned by ops. merge-json
-# rewrites those and leaves every other entry in place.
-OPS_HOOK = "writing_check.py"
 PR_TITLE = "chore: sync shared files from portolan-ops"
 OPS_COMMIT_URL = "https://github.com/portolan-sdi/portolan-ops/commit"
 AUTO_MERGE_ATTEMPTS = 3
@@ -164,12 +159,6 @@ def load_manifest() -> dict[str, list[dict]]:
     return by_repo
 
 
-def load_auto_merge() -> set[str]:
-    """Return the repos that opted in to auto-merge on their sync PR."""
-    data = yaml.safe_load(MANIFEST.read_text(encoding="utf-8"))
-    return set((data or {}).get("auto_merge") or [])
-
-
 def load_extra_branches() -> dict[str, list[str]]:
     """Return {repo: [branch, ...]} for branches the drift report reads.
 
@@ -184,55 +173,12 @@ def load_extra_branches() -> dict[str, list[str]]:
     return {repo: list(names) for repo, names in branches.items()}
 
 
-def auto_merge_decision(
-    repo: str,
-    auto_merge_repos: set[str],
-    required_checks: list[str],
-    dry_run: bool,
-) -> tuple[bool, str]:
-    """Decide whether to arm auto-merge, and say why. Pure; no gh calls.
-
-    A repo that never opted in keeps today's behavior. A dry run pushes
-    nothing to merge. The last guard matters most: with no required status checks on the
-    base branch, GitHub's auto-merge merges the PR on the spot, which
-    throws away the CI signal the PR exists for.
-    """
-    if repo not in auto_merge_repos:
-        return False, "not opted in"
-    if dry_run:
-        return False, "dry run"
-    if not required_checks:
-        return False, "base branch has no required status checks"
-    return True, f"gated by {', '.join(required_checks)}"
-
-
 def _gh_api_lines(path: str, jq: str) -> list[str]:
     try:
         out = run(["gh", "api", path, "--jq", jq])
     except subprocess.CalledProcessError:
         return []
     return [line.strip() for line in out.splitlines() if line.strip()]
-
-
-def required_checks(repo: str, branch: str) -> list[str]:
-    """Contexts the branch requires before a merge. Empty when it has none.
-
-    Two places can hold the gate. Classic branch protection answers 404
-    on an unprotected branch and needs administration:read to answer at
-    all, so an unreadable answer counts as no gate and the caller skips
-    auto-merge. Rulesets answer from contents:read, which is what the
-    sync token already carries.
-    """
-    protection = _gh_api_lines(
-        f"repos/{repo}/branches/{branch}/protection/required_status_checks",
-        "[(.contexts // [])[], ((.checks // [])[] | .context)] | unique | .[]",
-    )
-    rules = _gh_api_lines(
-        f"repos/{repo}/rules/branches/{branch}",
-        '[.[] | select(.type == "required_status_checks")'
-        " | .parameters.required_status_checks[]?.context] | unique | .[]",
-    )
-    return sorted(set(protection) | set(rules))
 
 
 def branch_commit_subjects(repo: str, base: str) -> list[str]:
@@ -301,42 +247,6 @@ def extract_block(text: str) -> str:
     return m.group(0)
 
 
-def merge_hooks(source: dict, target: dict) -> dict:
-    """Splice the ops hooks into a repo's own Claude Code settings.
-
-    A repo may run hooks of its own, so a wholesale copy would delete them.
-    Ops owns exactly the entries whose command names OPS_HOOK. Those are
-    dropped and rewritten on every run. Everything else is left alone, which
-    is what makes a second run produce no diff.
-    """
-    out = json.loads(json.dumps(target)) if target else {}
-    hooks = out.get("hooks", {})
-
-    for event in list(hooks):
-        groups = []
-        for group in hooks[event]:
-            kept = [
-                h
-                for h in group.get("hooks", [])
-                if OPS_HOOK not in h.get("command", "")
-            ]
-            if kept:
-                groups.append({**group, "hooks": kept})
-        if groups:
-            hooks[event] = groups
-        else:
-            del hooks[event]
-
-    for event, groups in source.get("hooks", {}).items():
-        hooks.setdefault(event, []).extend(json.loads(json.dumps(groups)))
-
-    if hooks:
-        out["hooks"] = hooks
-    else:
-        out.pop("hooks", None)
-    return out
-
-
 def apply_file(item: dict, repo_dir: Path) -> None:
     dest_path = repo_dir / item["dest"]
     if item["mode"] == "delete":
@@ -346,18 +256,6 @@ def apply_file(item: dict, repo_dir: Path) -> None:
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     if item["mode"] == "copy":
         shutil.copyfile(src_path, dest_path)
-        return
-    if item["mode"] == "merge-json":
-        source = json.loads(src_path.read_text(encoding="utf-8"))
-        target: dict = {}
-        if dest_path.exists():
-            existing = dest_path.read_text(encoding="utf-8").strip()
-            if existing:
-                target = json.loads(existing)
-        merged = merge_hooks(source, target)
-        dest_path.write_text(
-            json.dumps(merged, indent=2, sort_keys=False) + "\n", encoding="utf-8"
-        )
         return
     # mode "block" or "block-end": replace the delimited region, keep the
     # rest. A dest without markers gets the block at the top ("block") or
@@ -420,8 +318,8 @@ def ignore_warning(repo: str, ignored: list[str]) -> str:
     paths = ", ".join(ignored)
     print(
         f"::warning::{repo}: .gitignore matches synced {paths}. "
-        "Sync cannot deliver an ignored file. Add a negation such as "
-        "!.claude/hooks/ to that repo's .gitignore.",
+        "Sync cannot deliver an ignored file. Add a negation for it "
+        "to that repo's .gitignore.",
         file=sys.stderr,
     )
     return f" (warning: .gitignore drops {paths})"
@@ -448,12 +346,7 @@ def open_pr_number(repo: str) -> str:
     )
 
 
-def sync_repo(
-    repo: str,
-    items: list[dict],
-    dry_run: bool,
-    auto_merge_repos: set[str] | None = None,
-) -> str:
+def sync_repo(repo: str, items: list[dict], dry_run: bool) -> str:
     """Sync one repo; return a one-line result for the summary."""
     with tempfile.TemporaryDirectory(prefix="ops-sync-") as tmp:
         repo_dir = Path(tmp) / "repo"
@@ -532,22 +425,13 @@ def sync_repo(
             number = open_pr_number(repo)
             outcome = "opened PR"
 
+    # gh merges at once when nothing gates the PR, and otherwise waits
+    # for the repo's required checks.
     outcome += warning
-    opted_in = auto_merge_repos or set()
-    if repo not in opted_in:
-        return f"{repo}: {outcome}"
-    eligible, why = auto_merge_decision(
-        repo,
-        opted_in,
-        required_checks(repo, default_branch),
-        dry_run,
-    )
-    if not eligible:
-        return f"{repo}: {outcome}, auto-merge skipped ({why})"
     error = enable_auto_merge(repo, number)
     if error:
         return f"{repo}: {outcome}, auto-merge refused ({error})"
-    return f"{repo}: {outcome}, auto-merge armed ({why})"
+    return f"{repo}: {outcome}, auto-merge armed"
 
 
 def unmanaged_repos(managed: set[str]) -> list[str]:
@@ -681,11 +565,10 @@ def main() -> int:
             raise SystemExit(f"{args.repo} is not in sync/manifest.yml")
         by_repo = {args.repo: by_repo[args.repo]}
 
-    auto_merge_repos = load_auto_merge()
     failures = 0
     for repo, items in sorted(by_repo.items()):
         try:
-            print(sync_repo(repo, items, args.dry_run, auto_merge_repos))
+            print(sync_repo(repo, items, args.dry_run))
         except subprocess.CalledProcessError as e:
             failures += 1
             print(f"{repo}: FAILED — {e.stderr.strip() or e}", file=sys.stderr)

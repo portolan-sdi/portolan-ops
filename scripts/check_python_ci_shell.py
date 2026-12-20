@@ -7,12 +7,10 @@ set, so the test step ran `bash -c ""` and passed with no test run
 (portolan-ops#132). Every job must set `shell: bash` under
 `defaults.run`.
 
-    python3 scripts/check_python_ci_shell.py           # check the shell
-    python3 scripts/check_python_ci_shell.py test-step  # print the test step
-    python3 scripts/check_python_ci_shell.py test-command
+    python3 scripts/check_python_ci_shell.py
 
-The two print modes let ci-selftest.yml run the real test step on a
-Windows runner, with the real default command, rather than a copy.
+The test file also runs the real test step and reads the real default
+command, through test_step and default_test_command.
 """
 
 from __future__ import annotations
@@ -70,22 +68,8 @@ def default_test_command(data: dict[str, Any]) -> str:
     return str(triggers["workflow_call"]["inputs"]["test-command"]["default"])
 
 
-def main(argv: list[str]) -> int:
-    # Windows writes CRLF to a redirected stdout. The test step lands
-    # in a file that bash runs, and bash reads a CR as part of a word.
-    sys.stdout.reconfigure(newline="\n")  # type: ignore[union-attr]
+def main() -> int:
     data = load(WORKFLOW.read_text(encoding="utf-8"))
-    mode = argv[0] if argv else "check"
-    if mode == "test-step":
-        print(test_step(data))
-        return 0
-    if mode == "test-command":
-        print(default_test_command(data))
-        return 0
-    if mode != "check":
-        print(f"unknown mode {mode!r}", file=sys.stderr)
-        return 2
-
     rel = WORKFLOW.relative_to(ROOT)
     missing = jobs_without_bash(data)
     for name in missing:
@@ -102,4 +86,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

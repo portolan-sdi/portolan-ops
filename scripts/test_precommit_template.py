@@ -26,7 +26,6 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "templates" / "repo" / ".pre-commit-config.yaml"
 OPS_CONFIG = ROOT / ".pre-commit-config.yaml"
-FIXTURE = ROOT / "tests" / "fixture-package" / ".pre-commit-config.yaml"
 
 CONTRACT_BLOCK = """\
 [project]
@@ -109,13 +108,6 @@ class TemplateHookTest(unittest.TestCase):
         for hook_id in ("deptry", "import-linter"):
             self.assertIs(self.hooks[hook_id]["pass_filenames"], False, hook_id)
 
-    def test_the_link_hook_pins_an_exact_ops_release(self) -> None:
-        # v1 moves. A hook pinned to it would change under a repo with no
-        # pull request, and prek caches the first checkout it sees.
-        rev = repo_rev(self.config, "portolan-sdi/portolan-ops")
-        self.assertRegex(rev or "", r"^v\d+\.\d+\.\d+$")
-        self.assertIn("lychee", self.hooks)
-
     def test_ops_pins_commitizen_to_the_version_it_ships(self) -> None:
         # This repo drifting from the template it hands out is the same
         # bug as a repo drifting from the template.
@@ -123,31 +115,6 @@ class TemplateHookTest(unittest.TestCase):
             repo_rev(self.config, "commitizen-tools/commitizen"),
             repo_rev(load(OPS_CONFIG), "commitizen-tools/commitizen"),
         )
-
-
-class FixtureMirrorTest(unittest.TestCase):
-    """The self-test only proves the template if it runs the same hooks.
-
-    Entries and paths differ on purpose (the fixture narrows mypy to
-    its own layout), so this compares the hook set rather than
-    the file.
-    """
-
-    def setUp(self) -> None:
-        self.template = hooks_by_id(load(TEMPLATE))
-        self.fixture = hooks_by_id(load(FIXTURE))
-
-    def test_the_fixture_runs_every_hook_the_template_ships(self) -> None:
-        missing = sorted(set(self.template) - set(self.fixture))
-        self.assertEqual(missing, [], "fixture is missing template hooks")
-
-    def test_hooks_run_at_the_same_stage_in_both(self) -> None:
-        for hook_id, hook in self.template.items():
-            self.assertEqual(
-                self.fixture[hook_id].get("stages"),
-                hook.get("stages"),
-                hook_id,
-            )
 
 
 class ImportLinterGuardTest(unittest.TestCase):

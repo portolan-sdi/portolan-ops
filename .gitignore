@@ -8,17 +8,11 @@ coverage.xml
 .coverage
 # Claude Code worktrees: nested checkouts, never part of this repo.
 .claude/worktrees/
-# Personal Claude Code settings. The shared ones live in .claude/settings.json.
+# Personal Claude Code settings.
 .claude/settings.local.json
 
 # Slidev toolchain for the brand addon
 node_modules/
 brand/slidev-addon-portolan/.slidev/
 
-# Vale packages fetched by `vale sync`.
-styles/Google/
-styles/Microsoft/
-styles/Readability/
-styles/ai-tells/
-# `vale sync` also unpacks the ai-tells agent template here.
-styles/config/templates/
+error.log

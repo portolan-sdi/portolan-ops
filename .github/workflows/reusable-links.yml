@@ -19,10 +19,10 @@ on:
     inputs:
       ops-ref:
         description: >-
-          Ref of portolan-ops to take the rules from. Callers use v1.
+          Ref of portolan-ops to take the rules from. Callers use main.
           portolan-ops passes its own commit to test rule changes.
         type: string
-        default: v1
+        default: main
       fail:
         description: >-
           true fails the job on a broken relative link or anchor. false

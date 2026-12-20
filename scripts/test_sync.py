@@ -5,13 +5,11 @@ Run directly (check.yml does):
 
     uv run --no-project --with pyyaml==6.0.2 python scripts/test_sync.py
 
-Covers manifest grouping, file application, and the auto-merge decision.
+Covers manifest grouping, file application, and auto-merge arming.
 The git/gh plumbing in sync_repo stays untested here. The sync workflow's
 dry-run exercises it.
 """
 
-import importlib.util
-import json
 import subprocess
 import sys
 import tempfile
@@ -23,24 +21,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import sync
 
-_HOOK = Path(__file__).resolve().parent.parent / ".claude" / "hooks"
-_spec = importlib.util.spec_from_file_location(
-    "writing_check", _HOOK / "writing_check.py"
-)
-assert _spec and _spec.loader
-writing_check = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(writing_check)
-
-
-def heading_problems(body: str) -> list[str]:
-    """Pull request template problems the writing hook finds in a body."""
-    findings, _ = writing_check.review(body, "pr")
-    return [f.rule for f in findings if f.rule.startswith("HEADING_")]
-
-
-# A repo receiving many files must still get a valid body, since the
-# list lives in a fenced block that the budget does not count.
-MANY_DESTS = [f"docs/page-{i}.md" for i in range(30)]
 MARKED = (
     "<!-- ops-sync:begin managed by portolan-ops -->\n"
     "old managed text\n"
@@ -127,47 +107,6 @@ class LoadManifestTest(unittest.TestCase):
         self.assertEqual(sync.split_dests(items), (["LICENSE"], ["old.yml"]))
 
 
-OPTED_IN = {"org/a"}
-
-
-class AutoMergeDecisionTest(unittest.TestCase):
-    def decide(self, repo="org/a", checks=None, dry_run=False):
-        return sync.auto_merge_decision(
-            repo,
-            OPTED_IN,
-            ["ci / test"] if checks is None else checks,
-            dry_run,
-        )
-
-    def test_opted_in_repo_with_required_checks_is_eligible(self):
-        eligible, why = self.decide()
-        self.assertTrue(eligible)
-        self.assertIn("ci / test", why)
-
-    def test_repo_not_opted_in_is_skipped(self):
-        eligible, why = self.decide(repo="org/b")
-        self.assertFalse(eligible)
-        self.assertEqual(why, "not opted in")
-
-    def test_workflow_write_is_eligible(self):
-        eligible, _ = self.decide()
-        self.assertTrue(eligible)
-
-    def test_branch_without_required_checks_blocks_auto_merge(self):
-        eligible, why = self.decide(checks=[])
-        self.assertFalse(eligible)
-        self.assertIn("no required status checks", why)
-
-    def test_dry_run_never_arms_auto_merge(self):
-        eligible, why = self.decide(dry_run=True)
-        self.assertFalse(eligible)
-        self.assertEqual(why, "dry run")
-
-    def test_opt_out_wins_over_every_other_signal(self):
-        eligible, _ = self.decide(repo="org/b", checks=[], dry_run=True)
-        self.assertFalse(eligible)
-
-
 class UpdatePathTest(unittest.TestCase):
     """A re-run rewrites the body, not only the branch.
 
@@ -209,7 +148,6 @@ class UpdatePathTest(unittest.TestCase):
         summary, calls = self.sync("7")
         body = self.edit_body(calls)
         self.assertIsNotNone(body)
-        self.assertEqual(heading_problems(body), [])
         self.assertIn("LICENSE", body)
         self.assertIn("body", summary)
 
@@ -217,6 +155,39 @@ class UpdatePathTest(unittest.TestCase):
         _, calls = self.sync("")
         self.assertIsNone(self.edit_body(calls))
         self.assertTrue(any(cmd[:3] == ["gh", "pr", "create"] for cmd in calls))
+
+    def test_real_run_arms_auto_merge(self):
+        # The stub reports no required checks, and the PR is armed anyway:
+        # gh waits for whatever checks the repo requires.
+        summary, calls = self.sync("7")
+        merge = [cmd for cmd in calls if cmd[:3] == ["gh", "pr", "merge"]]
+        self.assertEqual(
+            merge, [["gh", "pr", "merge", "--repo", "org/a", "--auto", "--squash", "7"]]
+        )
+        self.assertIn("auto-merge armed", summary)
+
+    def test_dry_run_never_arms_auto_merge(self):
+        calls = []
+
+        def fake_run(cmd, cwd=None):
+            calls.append(cmd)
+            if cmd[:2] == ["git", "rev-parse"] and "--abbrev-ref" in cmd:
+                return "main"
+            if cmd[:2] == ["git", "status"]:
+                return " M LICENSE"
+            return ""
+
+        original = sync.run
+        sync.run = fake_run
+        try:
+            sync.sync_repo(
+                "org/a",
+                [{"src": "LICENSE", "dest": "LICENSE", "mode": "copy"}],
+                dry_run=True,
+            )
+        finally:
+            sync.run = original
+        self.assertFalse(any(cmd[:3] == ["gh", "pr", "merge"] for cmd in calls))
 
 
 class IgnoredDestsTest(unittest.TestCase):
@@ -232,14 +203,12 @@ class IgnoredDestsTest(unittest.TestCase):
 
     def test_an_ignored_synced_path_is_reported(self):
         root = self.repo(".claude/\n")
-        dests = [".claude/hooks/writing_check.py", "AGENTS.md"]
-        self.assertEqual(
-            sync.ignored_dests(root, dests), [".claude/hooks/writing_check.py"]
-        )
+        dests = [".claude/hooks/check.py", "AGENTS.md"]
+        self.assertEqual(sync.ignored_dests(root, dests), [".claude/hooks/check.py"])
 
     def test_a_negation_clears_the_report(self):
         root = self.repo(".claude/*\n!.claude/hooks/\n")
-        dests = [".claude/hooks/writing_check.py"]
+        dests = [".claude/hooks/check.py"]
         self.assertEqual(sync.ignored_dests(root, dests), [])
 
     def test_no_gitignore_reports_nothing(self):
@@ -340,30 +309,6 @@ class EnableAutoMergeTest(unittest.TestCase):
         self.assertFalse(sync.is_transient_auto_merge_error(DISABLED))
 
 
-class LoadAutoMergeTest(unittest.TestCase):
-    def _load(self, manifest):
-        import yaml
-
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "manifest.yml"
-            path.write_text(yaml.safe_dump(manifest), encoding="utf-8")
-            original = sync.MANIFEST
-            sync.MANIFEST = path
-            try:
-                return sync.load_auto_merge()
-            finally:
-                sync.MANIFEST = original
-
-    def test_reads_the_opt_in_list(self):
-        self.assertEqual(
-            self._load({"sync": [], "auto_merge": ["org/a", "org/b"]}),
-            {"org/a", "org/b"},
-        )
-
-    def test_missing_key_means_nobody_opted_in(self):
-        self.assertEqual(self._load({"sync": []}), set())
-
-
 class ProvenanceTest(unittest.TestCase):
     def test_commit_message_embeds_ops_sha(self):
         msg = sync.commit_message("abc123def456")
@@ -384,21 +329,6 @@ class ProvenanceTest(unittest.TestCase):
 
     def test_pr_body_without_removals_says_nothing_about_them(self):
         self.assertNotIn("removes", sync.pr_body("abc123def456", ["LICENSE"]))
-
-    def test_pr_body_follows_the_template(self):
-        # Every sync PR body carries the template's sections in order, so
-        # a regression in the shape turns up here and not in twelve
-        # downstream pull requests.
-        cases = (
-            (["LICENSE"], []),
-            (["LICENSE", "CLAUDE.md"], []),
-            (MANY_DESTS, []),
-            (["LICENSE"], [".github/dependabot.yml", "old.yml"]),
-        )
-        for dests, removed in cases:
-            with self.subTest(count=len(dests), removed=len(removed)):
-                body = sync.pr_body("abc123def456", dests, removed)
-                self.assertEqual(heading_problems(body), [])
 
     def test_ops_sha_reports_a_short_hash(self):
         sha = sync.ops_sha()
@@ -599,6 +529,11 @@ class ApplyFileTest(unittest.TestCase):
         first = self._apply(f"x\n{BLOCK}\n", "block-end", dest_text="# Readme\n")
         self.assertEqual(self._apply(f"x\n{BLOCK}\n", "block-end"), first)
 
+    def test_block_resync_is_idempotent(self):
+        first = self._apply(f"x\n{BLOCK}\n", "block")
+        second = self._apply(f"x\n{BLOCK}\n", "block", dest_text=first)
+        self.assertEqual(first, second)
+
     def test_delete_removes_a_retired_file(self):
         dest = self.repo / ".github" / "dependabot.yml"
         dest.parent.mkdir()
@@ -613,30 +548,6 @@ class ApplyFileTest(unittest.TestCase):
         self.assertEqual(list(self.repo.iterdir()), [])
 
 
-OPS_SETTINGS = {
-    "hooks": {
-        "PreToolUse": [
-            {
-                "matcher": "Bash",
-                "hooks": [{"type": "command", "command": "python3 writing_check.py"}],
-            }
-        ]
-    }
-}
-
-REPO_SETTINGS = {
-    "permissions": {"allow": ["Bash(uv run *)"]},
-    "hooks": {
-        "PostToolUse": [
-            {
-                "matcher": "Read",
-                "hooks": [{"type": "command", "command": "./inject-docs.sh"}],
-            }
-        ]
-    },
-}
-
-
 class PorcelainPathsTest(unittest.TestCase):
     """run() strips, so the first line arrives without its leading space."""
 
@@ -648,10 +559,10 @@ class PorcelainPathsTest(unittest.TestCase):
         )
 
     def test_unstripped_lines_parse(self):
-        status = " M AGENTS.md\n?? .claude/hooks/writing_check.py"
+        status = " M AGENTS.md\n?? .github/workflows/links.yml"
         self.assertEqual(
             sync.porcelain_paths(status),
-            ["AGENTS.md", ".claude/hooks/writing_check.py"],
+            ["AGENTS.md", ".github/workflows/links.yml"],
         )
 
     def test_path_with_a_space_survives(self):
@@ -662,100 +573,6 @@ class PorcelainPathsTest(unittest.TestCase):
 
     def test_empty_status_is_empty(self):
         self.assertEqual(sync.porcelain_paths(""), [])
-
-
-class MergeHooksTest(unittest.TestCase):
-    """A repo's own hooks and settings must survive the merge."""
-
-    def test_foreign_hook_survives(self):
-        merged = sync.merge_hooks(OPS_SETTINGS, REPO_SETTINGS)
-        self.assertIn("PostToolUse", merged["hooks"])
-        self.assertIn("PreToolUse", merged["hooks"])
-
-    def test_unrelated_keys_survive(self):
-        merged = sync.merge_hooks(OPS_SETTINGS, REPO_SETTINGS)
-        self.assertEqual(merged["permissions"], {"allow": ["Bash(uv run *)"]})
-
-    def test_creates_hooks_from_nothing(self):
-        merged = sync.merge_hooks(OPS_SETTINGS, {})
-        self.assertEqual(len(merged["hooks"]["PreToolUse"]), 1)
-
-    def test_stale_ops_entry_is_replaced_not_doubled(self):
-        stale = {
-            "hooks": {
-                "PreToolUse": [
-                    {
-                        "matcher": "Bash",
-                        "hooks": [
-                            {
-                                "type": "command",
-                                "command": "python3 old/writing_check.py",
-                            }
-                        ],
-                    }
-                ]
-            }
-        }
-        merged = sync.merge_hooks(OPS_SETTINGS, stale)
-        commands = [
-            h["command"] for g in merged["hooks"]["PreToolUse"] for h in g["hooks"]
-        ]
-        self.assertEqual(commands, ["python3 writing_check.py"])
-
-    def test_second_run_produces_no_change(self):
-        once = sync.merge_hooks(OPS_SETTINGS, REPO_SETTINGS)
-        twice = sync.merge_hooks(OPS_SETTINGS, once)
-        self.assertEqual(once, twice)
-
-    def test_group_keeps_its_other_entries(self):
-        mixed = {
-            "hooks": {
-                "PreToolUse": [
-                    {
-                        "matcher": "Bash",
-                        "hooks": [
-                            {"type": "command", "command": "python3 writing_check.py"},
-                            {"type": "command", "command": "./repo-guard.sh"},
-                        ],
-                    }
-                ]
-            }
-        }
-        merged = sync.merge_hooks(OPS_SETTINGS, mixed)
-        commands = [
-            h["command"] for g in merged["hooks"]["PreToolUse"] for h in g["hooks"]
-        ]
-        self.assertEqual(commands, ["./repo-guard.sh", "python3 writing_check.py"])
-
-
-class MergeJsonModeTest(ApplyFileTest):
-    def _apply_json(self, source, dest_text=None):
-        (self.root / "settings.json").write_text(json.dumps(source), encoding="utf-8")
-        dest = self.repo / "out.json"
-        if dest_text is not None:
-            dest.write_text(dest_text, encoding="utf-8")
-        sync.apply_file(
-            {"src": "settings.json", "dest": "out.json", "mode": "merge-json"},
-            self.repo,
-        )
-        return json.loads(dest.read_text(encoding="utf-8"))
-
-    def test_writes_a_missing_file(self):
-        got = self._apply_json(OPS_SETTINGS)
-        self.assertEqual(len(got["hooks"]["PreToolUse"]), 1)
-
-    def test_preserves_the_repo_hook(self):
-        got = self._apply_json(OPS_SETTINGS, json.dumps(REPO_SETTINGS))
-        self.assertIn("PostToolUse", got["hooks"])
-
-    def test_empty_file_is_not_a_parse_error(self):
-        got = self._apply_json(OPS_SETTINGS, "   \n")
-        self.assertIn("PreToolUse", got["hooks"])
-
-    def test_block_resync_is_idempotent(self):
-        first = self._apply(f"x\n{BLOCK}\n", "block")
-        second = self._apply(f"x\n{BLOCK}\n", "block", dest_text=first)
-        self.assertEqual(first, second)
 
 
 if __name__ == "__main__":
