@@ -8,9 +8,9 @@
     "slidev": ">=52.0.0"
   },
   "devDependencies": {
-    "@slidev/cli": "53.1.0",
+    "@slidev/cli": "53.5.1",
     "@slidev/theme-default": "0.25.0",
-    "playwright-chromium": "1.65.1"
+    "playwright-chromium": "1.66.1"
   },
   "overrides": {
     "dompurify": "^3.5.0"
