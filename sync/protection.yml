@@ -127,6 +127,9 @@ protected:
   # beside its own jobs. Python Tests stays, because only that job has
   # stac-node-validator on Node 22.12. Renovate auto-merge waits for
   # required checks only, so the ci contexts must be required here.
+  # Catalog feedback posted is a commit status from catalog-feedback.yml. It
+  # reports on every pull request, and waits for a grade only when the pull
+  # request adds a catalog.
   - repo: portolan-sdi/portolan-registry
     branch: main
     regime: protection
@@ -139,6 +142,7 @@ protected:
       - Registry Checks
       - Python Tests
       - validate
+      - Catalog feedback posted
 
   - repo: portolan-sdi/portolan-browser
     branch: main
