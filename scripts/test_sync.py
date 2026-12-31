@@ -548,6 +548,25 @@ class ApplyFileTest(unittest.TestCase):
         self.assertEqual(list(self.repo.iterdir()), [])
 
 
+class BrowserPolicyTest(unittest.TestCase):
+    def test_browser_keeps_its_root_guide_and_receives_org_policies(self):
+        items = sync.load_manifest()["portolan-sdi/portolan-browser"]
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            upstream_guide = repo / "CONTRIBUTING.md"
+            upstream_guide.write_text("STAC Browser guide\n", encoding="utf-8")
+            for item in items:
+                if item["src"] in ("policies/CONTRIBUTING.md", "policies/AI_POLICY.md"):
+                    sync.apply_file(item, repo)
+
+            self.assertEqual(upstream_guide.read_text(), "STAC Browser guide\n")
+            for filename in ("CONTRIBUTING.md", "AI_POLICY.md"):
+                self.assertEqual(
+                    (repo / ".github" / filename).read_bytes(),
+                    (sync.ROOT / "policies" / filename).read_bytes(),
+                )
+
+
 class PorcelainPathsTest(unittest.TestCase):
     """run() strips, so the first line arrives without its leading space."""
 
