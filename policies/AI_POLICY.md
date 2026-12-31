@@ -34,7 +34,7 @@ Our golden rule is that a contribution should give the project more value than t
 > When attention is being appropriated, producers need to weigh the costs and benefits of the transaction. To assess whether the appropriation of attention is net-positive, it's useful to distinguish between extractive and non-extractive contributions. Extractive contributions are those where the marginal cost of reviewing and merging that contribution is greater than the marginal benefit to the project's producers. In the case of a code contribution, it might be a pull request that's too complex or unwieldy to review, given the potential upside.
 > —Nadia Eghbal
 
-Before the advent of LLMs, open source maintainers would often review any and all changes sent to the project because posting a change for review was a sign of interest from a potential long-term contributor. New tools enable more development but shift effort from the implementor to the reviewer, and our policy exists to ensure that we value and do not squander maintainer time.
+Before the advent of LLMs, open source maintainers would often review any and all changes sent to the project because posting a change for review was a sign of interest from a potential long-term contributor. New tools enable more development but shift effort from the implementer to the reviewer, and our policy exists to ensure that we value and do not squander maintainer time.
 
 ## Handling violations
 

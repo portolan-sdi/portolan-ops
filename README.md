@@ -44,7 +44,7 @@ To make an existing repo inherit from ops sync, add its entries to [`sync/manife
 | [norms/prose.md](norms/prose.md) | How Portolan sounds | Anyone (human or agent, but especially agent) writing anything for the org |
 | [AGENTS.md](AGENTS.md) | Agent norms | Auto-synced to all repos |
 | [brand/](brand/) | Colors, fonts, logos, and the CSS generator | The website |
-| [policies/](policies/) | Code of conduct, contributing, AI policy, security | The org `.github` repo, and through it every repo |
+| [policies/](policies/) | Code of conduct, contributing, AI policy, security | The org `.github` repo, with the contributing guide and AI policy also synced to every active repo |
 | [norms/](norms/) | How repos, docs, and CI are expected to look | Maintainers and agents |
 | [ci/](ci/) | Small workflows that call the shared ones, grouped by repo type | Repos, by CI family |
 | [templates/](templates/) | Issue and PR templates, new-repo skeleton files | New and existing repos |

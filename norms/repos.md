@@ -10,6 +10,7 @@ Use the [repo templates](../templates/repo/) to set up these files:
 |---|---|
 | `LICENSE` | Synced from ops; see [License](#license) |
 | `README.md` | Repo-specific documentation following [prose.md](prose.md) |
+| `CONTRIBUTING.md`, `AI_POLICY.md` | Synced from ops into the repo root, or together in `.github/` when the repo has a separate contribution guide at its root |
 | `AGENTS.md` | Synced ops norms block at the top, followed by all repo-specific agent instructions |
 | `CLAUDE.md` | One synced import line pointing to `AGENTS.md` |
 | `.github/workflows/ci.yml` | Thin caller for the repo's workflow family; see [ci.md](ci.md) |
@@ -17,7 +18,7 @@ Use the [repo templates](../templates/repo/) to set up these files:
 
 Sync overwrites `CLAUDE.md`, so additional content there will be lost. [Issue forms](/templates/ISSUE_TEMPLATE/) must require enough information to reproduce a problem or confirm completion, with blank issues disabled. [Issue forms](#issue-forms) describes the checks that compare each issue body with its form.
 
-Community health files live in [`policies/`](../policies/) and [`templates/`](../templates/) and sync to the organization's [`.github` repo](https://github.com/portolan-sdi/.github). GitHub applies the code of conduct, contributing guide, security policy, and issue and pull request templates automatically. Add repo-local copies only when a repo needs to override an organization default.
+Community health files live in [`policies/`](../policies/) and [`templates/`](../templates/) and sync to the organization's [`.github` repo](https://github.com/portolan-sdi/.github). The contributing guide and AI policy also sync to every active repo. GitHub provides defaults for the code of conduct, security policy, and issue and pull request templates. Add repo-local copies of those files only when a repo needs to override an organization default.
 
 ## License
 

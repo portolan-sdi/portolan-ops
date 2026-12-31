@@ -32,7 +32,7 @@ Present what will be added or changed and get confirmation. Everything below is 
 7. **Dependency updates** — confirm that the portolan-renovate app can reach the repo. Delete any `.github/dependabot.yml`, because Renovate replaces it and needs no file in the repo.
 8. **pre-commit** (Python) — from `templates/repo/.pre-commit-config.yaml`, merged with any existing hooks. Install all three stages: `uvx prek install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push`.
 9. **pyproject.toml** (Python) — dependency groups `dev` (pytest, pre-commit, ruff, deptry) and `docs` (mkdocs-material, mkdocstrings), with ruff config per the family reference (rashid). Add `[tool.commitizen]`, and `[tool.deptry]` where the package name differs from an import name.
-10. **Register the repo** — add it to `sync/manifest.yml` in portolan-ops (LICENSE, AGENTS.md, CLAUDE.md, and links.yml entries at minimum, plus an entry for each reusable workflow the repo calls) and to the org-profile repo table in `sync/files/org-profile/README.md`.
+10. **Register the repo** — add it to `sync/manifest.yml` in portolan-ops (LICENSE, CONTRIBUTING.md, AI_POLICY.md, AGENTS.md, CLAUDE.md, and links.yml entries at minimum, plus an entry for each reusable workflow the repo calls) and to the org-profile repo table in `sync/files/org-profile/README.md`.
 
 ## Hard rules
 
@@ -40,7 +40,7 @@ Present what will be added or changed and get confirmation. Everything below is 
 - `permissions: contents: read` at workflow top level. Broaden per job only as needed.
 - Python tooling is `uv`. Test matrix default is 3.11–3.13.
 - Conventional commits and squash-merge.
-- Community health files (CoC, CONTRIBUTING, SECURITY, templates) are NOT copied into the repo. The org `.github` repo provides them. Add one only to override the org default.
+- Copy `CONTRIBUTING.md` and `AI_POLICY.md` from `policies/` into the repo root. If a separate contribution guide already exists there, put both shared files in `.github/`. For the code of conduct, security policy, and templates, use the org `.github` defaults unless the repo needs an override.
 
 ## Step 4: Validate
 

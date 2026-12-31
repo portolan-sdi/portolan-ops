@@ -30,7 +30,8 @@ retired: []
 
 sync:
   # --- Org profile + community health files -> the .github repo.
-  # GitHub applies these defaults to every org repo that lacks its own copy.
+  # GitHub applies supported community health defaults to repos that lack
+  # their own copies. CONTRIBUTING and AI_POLICY also sync as local files.
   - src: sync/files/org-profile/README.md
     targets:
       - repo: portolan-sdi/.github
@@ -41,9 +42,41 @@ sync:
       - repo: portolan-sdi/.github
         dest: CODE_OF_CONDUCT.md
 
+  # The browser retains the STAC Browser contribution guide at its root.
+  # GitHub gives .github/CONTRIBUTING.md precedence over that guide.
   - src: policies/CONTRIBUTING.md
     targets:
       - repo: portolan-sdi/.github
+        dest: CONTRIBUTING.md
+      - repo: portolan-sdi/portolan-spec
+        dest: CONTRIBUTING.md
+      - repo: portolan-sdi/portolan-cli
+        dest: CONTRIBUTING.md
+      - repo: portolan-sdi/rashid
+        dest: CONTRIBUTING.md
+      - repo: portolan-sdi/portolan-registry
+        dest: CONTRIBUTING.md
+      - repo: portolan-sdi/portolan-browser
+        dest: .github/CONTRIBUTING.md
+      - repo: portolan-sdi/portolan-skills
+        dest: CONTRIBUTING.md
+      - repo: portolan-sdi/portolan-sdi.org
+        dest: CONTRIBUTING.md
+      - repo: portolan-sdi/stac-partition-extension
+        dest: CONTRIBUTING.md
+      - repo: portolan-sdi/stac-iceberg-extension
+        dest: CONTRIBUTING.md
+      - repo: portolan-sdi/stac-osi-extension
+        dest: CONTRIBUTING.md
+      - repo: portolan-sdi/portolan-data
+        dest: CONTRIBUTING.md
+      - repo: portolan-sdi/portolan-catalog-template
+        dest: CONTRIBUTING.md
+      - repo: portolan-sdi/portolan-registry-qgis
+        dest: CONTRIBUTING.md
+      - repo: portolan-sdi/portolan-spec-site
+        dest: CONTRIBUTING.md
+      - repo: portolan-sdi/tiles.portolan-sdi.org
         dest: CONTRIBUTING.md
 
   - src: policies/SECURITY.md
@@ -54,6 +87,36 @@ sync:
   - src: policies/AI_POLICY.md
     targets:
       - repo: portolan-sdi/.github
+        dest: AI_POLICY.md
+      - repo: portolan-sdi/portolan-spec
+        dest: AI_POLICY.md
+      - repo: portolan-sdi/portolan-cli
+        dest: AI_POLICY.md
+      - repo: portolan-sdi/rashid
+        dest: AI_POLICY.md
+      - repo: portolan-sdi/portolan-registry
+        dest: AI_POLICY.md
+      - repo: portolan-sdi/portolan-browser
+        dest: .github/AI_POLICY.md
+      - repo: portolan-sdi/portolan-skills
+        dest: AI_POLICY.md
+      - repo: portolan-sdi/portolan-sdi.org
+        dest: AI_POLICY.md
+      - repo: portolan-sdi/stac-partition-extension
+        dest: AI_POLICY.md
+      - repo: portolan-sdi/stac-iceberg-extension
+        dest: AI_POLICY.md
+      - repo: portolan-sdi/stac-osi-extension
+        dest: AI_POLICY.md
+      - repo: portolan-sdi/portolan-data
+        dest: AI_POLICY.md
+      - repo: portolan-sdi/portolan-catalog-template
+        dest: AI_POLICY.md
+      - repo: portolan-sdi/portolan-registry-qgis
+        dest: AI_POLICY.md
+      - repo: portolan-sdi/portolan-spec-site
+        dest: AI_POLICY.md
+      - repo: portolan-sdi/tiles.portolan-sdi.org
         dest: AI_POLICY.md
 
   # The org default, for every repo that has no template of its own.

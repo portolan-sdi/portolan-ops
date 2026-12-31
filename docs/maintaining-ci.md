@@ -12,7 +12,7 @@ To roll back, revert the change in this repo and merge. Sync opens a new pull re
 
 1. Copy the family caller from `ci/` to `.github/workflows/ci.yml`.
 2. Confirm that the portolan-renovate app can reach the repo, and delete any `.github/dependabot.yml`. Renovate needs no file in the repo.
-3. Add the repo to `sync/manifest.yml` so it receives the shared workflow the caller uses and the agent files.
+3. Add the repo to `sync/manifest.yml` so it receives the shared workflow the caller uses, the agent files, the contributing guide, and the AI policy.
 4. Fix what the new checks find.
 5. Delete the old workflows after the new caller passes.
 

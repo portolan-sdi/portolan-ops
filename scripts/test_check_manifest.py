@@ -87,5 +87,27 @@ class SyncEntryTest(unittest.TestCase):
         self.assertIn("unknown mode 'merge-json'", err)
 
 
+class PolicyCoverageTest(unittest.TestCase):
+    def test_all_sync_repos_receive_both_policies_together(self):
+        manifest = yaml.safe_load(check_manifest.MANIFEST.read_text(encoding="utf-8"))
+        entries = manifest["sync"]
+        repos = {target["repo"] for entry in entries for target in entry["targets"]}
+        policies = {}
+        for filename in ("CONTRIBUTING.md", "AI_POLICY.md"):
+            policies[filename] = {
+                target["repo"]: Path(target["dest"])
+                for entry in entries
+                if entry["src"] == f"policies/{filename}"
+                for target in entry["targets"]
+            }
+            self.assertEqual(policies[filename].keys(), repos, filename)
+        for repo in repos:
+            guide = policies["CONTRIBUTING.md"][repo]
+            policy = policies["AI_POLICY.md"][repo]
+            self.assertEqual(guide.name, "CONTRIBUTING.md")
+            self.assertIn(guide.parent, (Path("."), Path(".github")))
+            self.assertEqual(policy, guide.with_name("AI_POLICY.md"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
